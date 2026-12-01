@@ -120,11 +120,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Probe Dependency graph availability
         id: graph
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/dependency-graph/sbom")
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/dependency-graph/sbom")
           if [ "$code" = "200" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
@@ -248,11 +250,13 @@ jobs:
       - run: bun run typecheck
         working-directory: .agents/skills/${{ matrix.tool }}/cli
       - name: Run fixture/mock tests when present
+        env:
+          PORTAL: ${{ matrix.tool }}
         run: |
           if find tests -type f -name '*.test.ts' | grep -q .; then
             bun test
           else
-            echo "No Bun tests found for ${{ matrix.tool }}; skipping"
+            printf 'No Bun tests found for %s; skipping\n' "$PORTAL"
           fi
         working-directory: .agents/skills/${{ matrix.tool }}/cli
 

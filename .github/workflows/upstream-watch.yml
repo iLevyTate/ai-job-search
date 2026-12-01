@@ -58,7 +58,8 @@ jobs:
       - name: Build triage report
         run: |
           {
-            echo "_Last checked: $(date -u '+%Y-%m-%d %H:%M UTC') · [run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})_"
+            printf '_Last checked: %s · [run](%s/%s/actions/runs/%s)_\n' \
+              "$(date -u '+%Y-%m-%d %H:%M UTC')" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             echo
             python tools/upstream_triage.py --remote upstream --branch master
           } > report.md

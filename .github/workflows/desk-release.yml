@@ -99,9 +99,13 @@ jobs:
       - run: npm run test:packaged
         env:
           JOB_SEARCH_REQUIRE_PACKAGED: "1"
-      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          BUILD_OPTIONS: ${{ matrix.args }}
+        run: |
+          read -r -a build_options <<< "$BUILD_OPTIONS"
+          npx electron-builder "${build_options[@]}" --publish never
       # --publish never skips latest.yml. Write it from the artifact so
       # electron-updater can find the next build. cwd is already gui/.
       - run: node scripts/write-updater-yml.mjs
