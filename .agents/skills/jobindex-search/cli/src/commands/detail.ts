@@ -141,7 +141,7 @@ function visibleHtml(html: string): string {
     .replace(/<head[\s\S]*?<\/head>/gi, "")
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/[<]!--[\s\S]*?-->/g, "")
 }
 
 function bodyText(html: string): string | null {
