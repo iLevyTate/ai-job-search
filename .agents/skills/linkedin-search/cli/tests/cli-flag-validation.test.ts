@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { runCLI } from "./helpers";
+import { parseJSON, runCLI } from "./helpers";
 
 const LOCATION = "Copenhagen, Denmark";
 
@@ -29,8 +29,9 @@ describe("LinkedIn CLI flag validation", () => {
 
     test("valid integer passes validation", async () => {
       const result = await runCLI(["search", "-l", LOCATION, "--jobage", "7", "--limit", "1"]);
-      const err = parsedStderr(result.stderr);
-      expect(err.code).not.toBe("BAD_ARG");
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(parseJSON(result)).toMatchObject({ results: [] });
     });
 
     // Fractional values must be rejected, not truncated: parseInt("0.5") is 0,
@@ -74,7 +75,7 @@ describe("LinkedIn CLI flag validation", () => {
 
     test("negative value is parsed as a missing value and exits 1 with BAD_ARG", async () => {
       // parseFlags in cli.ts treats a next-token starting with "-" as absent
-      // (`next.startsWith("-")` → flag becomes boolean `true`), and there is no
+      // (`next.startsWith("-")` â†’ flag becomes boolean `true`), and there is no
       // `--flag=value` syntax. So "-5" never reaches --jobage-minutes as a value;
       // it parses as a stray flag named "5", which the unknown-flag guard now
       // rejects before the NaN branch can. Either way the invariant holds: a
@@ -130,8 +131,9 @@ describe("LinkedIn CLI flag validation", () => {
       const result = await runCLI([
         "search", "-l", LOCATION, "--jobage", "7", "--page", "1", "--limit", "5",
       ]);
-      const err = parsedStderr(result.stderr);
-      expect(err.code).not.toBe("BAD_ARG");
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(parseJSON(result)).toMatchObject({ results: [] });
     });
   });
 });
