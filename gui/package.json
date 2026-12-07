@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
-    "electron": "^44.9.1",
+    "electron": "^45.6.0",
     "electron-builder": "^26.0.12",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4"
