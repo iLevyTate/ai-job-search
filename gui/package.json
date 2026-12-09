@@ -46,6 +46,8 @@
     "node": ">=22"
   },
   "overrides": {
+    "node-gyp": "^13.2.0",
+    "tar": "^8.1.5",
     "app-builder-lib": {
       "@electron/get": {
         "global-agent": "^4.1.3"
