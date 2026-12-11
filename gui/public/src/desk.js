@@ -154,9 +154,8 @@ function emptyMarkup(kind) {
   }
   const checklist = renderChecklist(progressInfo, toolsInfo);
   return `<div class="empty" id="empty">
-    <p class="kicker">Ready when you are</p>
-    <h2>Start wherever you are.</h2>
-    <p>Add your résumé, then tell Claude what kind of job you want and where to look.</p>
+    <h2>Find your next job</h2>
+    <p>Add your résumé and tell Claude what kind of work you want and where to look. You can review the matches in Jobs.</p>
     <div class="empty-actions">
       <button type="button" data-action="scrape">Find jobs</button>
     </div>
@@ -307,7 +306,9 @@ function markAction(name) {
 }
 
 function paintFiles() {
+  const activeFile = document.activeElement?.closest("[data-artifact-id]")?.dataset.artifactId;
   renderArtifactView(filesEl, artifactState);
+  if (activeFile) filesEl.querySelector(`[data-artifact-id="${CSS.escape(activeFile)}"]`)?.focus();
 }
 
 function ingest(event) {
@@ -398,6 +399,7 @@ async function showArtifactPreview(id) {
   else if (type.startsWith("image/")) preview = { kind: "image", src: artifactRequestPath(id, "preview") };
   else if (type.includes("json")) preview = await res.json();
   else preview = { kind: "text", text: await res.text() };
+  if (artifactState.selectedId !== id) return;
   artifactState = { ...artifactState, selectedId: id, preview, confirm: null, problem: null };
   paintFiles();
 }
@@ -1490,6 +1492,10 @@ jobsEl.addEventListener("input", (event) => {
 });
 
 applicationsEl.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-retry-applications]")) {
+    loadApplications();
+    return;
+  }
   const file = event.target.closest("[data-file]");
   if (file) {
     await previewWorkspaceFile(file.dataset.file);
@@ -1558,6 +1564,10 @@ async function previewWorkspaceFile(path) {
 
 // Checklist and dock buttons.
 document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-view-jobs]")) {
+    tabs.select("jobs", { focus: true });
+    return;
+  }
   const step = event.target.closest("[data-checklist-action]");
   if (step) {
     const action = step.dataset.checklistAction;
@@ -1809,10 +1819,18 @@ modeSheet?.addEventListener("click", (event) => {
 });
 
 filesEl.addEventListener("click", (event) => {
+  if (event.target.closest("[data-retry-files]")) {
+    loadArtifacts();
+    return;
+  }
   const item = event.target.closest("[data-artifact-id]");
   if (item) {
-    artifactState = { ...artifactState, selectedId: item.dataset.artifactId, confirm: null };
-    showArtifactPreview(item.dataset.artifactId).catch(showArtifactProblem);
+    const id = item.dataset.artifactId;
+    artifactState = { ...artifactState, selectedId: id, preview: null, compare: null, confirm: null, problem: null };
+    paintFiles();
+    showArtifactPreview(id).catch((error) => {
+      if (artifactState.selectedId === id) showArtifactProblem(error);
+    });
     return;
   }
   const action = event.target.closest("[data-artifact-action]");
@@ -1869,12 +1887,13 @@ const gateChrome = document.getElementById("gate-chrome");
 const accountLabel = document.getElementById("account-label");
 
 const SIGN_IN_LABEL = "Sign in to Claude Code";
-const INSTALL_COPY = "Desk works through Claude Code, Anthropic's own program, signed in to your own Claude account. Desk installs Claude Code with Anthropic's installer first. The sign-in itself then happens in a Claude Code window, not here.";
-const LOGIN_COPY = "Click Sign in to Claude Code, then follow the instructions in the new window. Use the same Claude account you already use. When Claude confirms you’re signed in, return to this window and click Find jobs.";
+const INSTALL_COPY = "Desk installs Claude Code so it can search for jobs with your Claude account. This can take a few minutes.";
+const LOGIN_COPY = "Use the Claude account you already have. Desk opens a separate sign-in window and continues here when you’re signed in.";
 
 let authWaiter = null;
 let lastHealth = null;
 let claudeAutoStarted = false;
+const gateCheck = document.getElementById("gate-check");
 
 function setGate(open, title, copy) {
   const wasOpen = document.body.classList.contains("gated");
@@ -1951,6 +1970,7 @@ function recoverExpiredLogin() {
 
 function applyHealth(health) {
   lastHealth = health;
+  gateCheck.hidden = !health.installed || health.loggedIn;
   accountLabel.textContent = describeAccount(health);
   accountLabel.classList.toggle("signed-in", Boolean(health?.loggedIn));
   accountLabel.title = health?.loggedIn
@@ -2082,6 +2102,27 @@ gateAction.addEventListener("click", () => {
   bootstrapClaude();
 });
 gateCancel.addEventListener("click", () => post("/auth/cancel"));
+async function verifyGateSignIn(showFeedback = false) {
+  if (gate.hidden || gateCheck.hidden || gateCheck.disabled) return;
+  gateCheck.disabled = true;
+  try {
+    const health = await readHealth();
+    if (health.loggedIn) {
+      const waiter = authWaiter;
+      authWaiter = null;
+      waiter?.resolve({ kind: waiter.kind, ok: true, health });
+      applyHealth(health);
+    } else if (showFeedback) {
+      appendGateLog("Claude is still signed out. Finish signing in in the Claude window, then check again.");
+    }
+  } catch {
+    if (showFeedback) appendGateLog("Couldn’t check Claude right now. Try again in a moment.");
+  } finally {
+    gateCheck.disabled = false;
+  }
+}
+gateCheck.addEventListener("click", () => verifyGateSignIn(true));
+window.addEventListener("focus", () => verifyGateSignIn());
 accountLabel?.addEventListener("click", () => recoverExpiredLogin());
 
 function paintGateChrome(info) {

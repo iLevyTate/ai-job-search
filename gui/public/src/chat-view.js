@@ -607,12 +607,38 @@ export function renderPaletteList(container, commands) {
 }
 
 export function renderSidebar(container, commands) {
+  const document = container.ownerDocument;
+  const primary = primaryCommands(commands);
+  const featured = ["scrape", "apply", "interview"];
+  const details = document.createElement("details");
+  details.className = "secondary-steps";
+  const summary = document.createElement("summary");
+  summary.textContent = "More job search tasks";
+  details.append(summary);
   container.replaceChildren();
-  primaryCommands(commands).forEach((command, index) => {
-    const button = container.ownerDocument.createElement("button");
+  const ordered = [
+    ...featured.map((id) => primary.find((command) => command.id === id)).filter(Boolean),
+    ...primary.filter((command) => !featured.includes(command.id)),
+  ];
+  for (const command of ordered) {
+    const button = document.createElement("button");
     button.type = "button";
     button.dataset.action = command.id;
-    button.innerHTML = `<span class="n">${String(index + 1).padStart(2, "0")}</span><span><strong>${escapeHtml(command.title)}</strong><em>${escapeHtml(command.description || command.invocation)}</em></span>`;
-    container.append(button);
-  });
+    const [title, description] = SIDEBAR_LABELS[command.id] || [command.title, command.description];
+    button.innerHTML = `<span><strong>${escapeHtml(title)}</strong>${description ? `<em>${escapeHtml(description)}</em>` : ""}</span>`;
+    button.classList.toggle("primary-step", command.id === "scrape");
+    (featured.includes(command.id) ? container : details).append(button);
+  }
+  if (details.querySelector("button")) container.append(details);
 }
+
+const SIDEBAR_LABELS = {
+  scrape: ["Find jobs", "Résumé, job title, and location"],
+  apply: ["Draft an application", "Résumé and cover letter"],
+  interview: ["Prepare for an interview", "Practice questions and research"],
+  setup: ["Set up your profile", "Save your experience and preferences"],
+  rank: ["Rank saved jobs", "Compare how well they fit"],
+  autofill: ["Fill an application form", "Review it before you submit"],
+  outcome: ["Record an update", "Track what happened after applying"],
+  "gmail-sync": ["Check email", "Replies from employers"],
+};

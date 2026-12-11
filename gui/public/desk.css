@@ -187,29 +187,14 @@ body.working .workline {
   margin-bottom: 1.15rem;
 }
 
-.dock-rule {
-  margin: 0 0 0.55rem 0.5rem;
-  color: var(--fade);
-}
-
 .steps {
-  position: relative;
   display: grid;
-  gap: 0.08rem;
+  align-content: start;
+  gap: 0.3rem;
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding-right: 0.15rem;
-}
-
-.steps::before {
-  content: "";
-  position: absolute;
-  top: 1rem;
-  bottom: 1rem;
-  left: 1.12rem;
-  width: 1px;
-  background: linear-gradient(180deg, transparent, var(--line) 8%, var(--line) 92%, transparent);
 }
 
 .steps button, .empty-actions button, .bar-actions button, .sheet-actions button, #send, .choice, .suggestions button, .menu, .jump, .msg-copy {
@@ -220,8 +205,7 @@ body.working .workline {
 .steps button {
   position: relative;
   display: grid;
-  grid-template-columns: 2.15rem 1fr;
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   width: 100%;
   text-align: left;
@@ -229,11 +213,23 @@ body.working .workline {
   border-radius: var(--radius);
   background: transparent;
   color: var(--paper);
-  padding: 0.62rem 0.55rem;
+  padding: 0.65rem 0.7rem;
   transition: background 180ms var(--ease), transform 180ms var(--ease);
 }
 
 .steps button:hover { background: rgba(244, 235, 216, 0.045); }
+.steps button.primary-step {
+  background: var(--brass-soft);
+  border: 1px solid var(--brass);
+}
+.steps button.primary-step:hover { background: rgba(208, 138, 58, 0.22); }
+.secondary-steps summary, .first-run-options summary {
+  cursor: pointer;
+  color: var(--paper);
+  padding: 0.65rem 0.7rem;
+  min-height: 2.65rem;
+}
+.secondary-steps[open] summary { border-bottom: 1px solid var(--line); }
 .steps button.active {
   background: var(--brass-soft);
   box-shadow: inset 2px 0 0 var(--brass);
@@ -262,7 +258,7 @@ body.working .workline {
   margin-top: 0.12rem;
   color: var(--fade);
   font-style: normal;
-  font-size: 0.74rem;
+  font-size: 0.84rem;
 }
 
 .more-steps {
@@ -1148,6 +1144,15 @@ body.first-run .hint {
 .choice-grid .choice.wide {
   grid-column: 1 / -1;
 }
+.choice.first-run-primary {
+  border-color: var(--brass);
+  background: var(--brass-soft);
+}
+.first-run-options {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.first-run-options .empty-actions { flex-wrap: wrap; }
 
 .found-row {
   display: grid;

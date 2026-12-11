@@ -9423,11 +9423,11 @@ ${incoming}`;
       return;
     }
     if (state2.status === "error") {
-      container.innerHTML = `<div class="empty" data-state="error"><p class="kicker">${escapeHtml(title)}</p><h2>Could not load files.</h2><p>${escapeHtml(state2.error || "Try again.")}</p></div>`;
+      container.innerHTML = `<div class="empty" data-state="error"><h2>Could not load files.</h2><p>${escapeHtml(state2.error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-files>Try again</button></div></div>`;
       return;
     }
     if (state2.status === "empty" || !state2.artifacts.length) {
-      container.innerHTML = `<div class="empty" data-state="empty"><p class="kicker">${escapeHtml(title)}</p><h2>No files yet.</h2><p>When Claude writes a CV, cover letter, or report, it shows up here.</p></div>`;
+      container.innerHTML = `<div class="empty" data-state="empty"><h2>No generated files yet</h2><p>Draft a r\xE9sum\xE9 and cover letter for a saved job, then come back here to open them.</p><div class="empty-actions"><button type="button" data-view-jobs>Browse jobs</button></div></div>`;
       return;
     }
     const list = document2.createElement("div");
@@ -9450,7 +9450,7 @@ ${incoming}`;
         button.dataset.artifactId = artifact.id;
         button.setAttribute("role", "option");
         button.setAttribute("aria-selected", String(artifact.id === state2.selectedId));
-        button.tabIndex = artifact.id === state2.selectedId ? 0 : -1;
+        button.tabIndex = artifact.id === (state2.selectedId || state2.artifacts[0]?.id) ? 0 : -1;
         button.innerHTML = `<strong>${escapeHtml(artifact.relativePath)}</strong><em>${escapeHtml(artifact.kind)}</em>`;
         section.append(button);
       }
@@ -9714,11 +9714,11 @@ ${incoming}`;
       return;
     }
     if (status === "error") {
-      container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Could not load your applications.</h2><p>${escapeHtml2(error || "Try again.")}</p></div>`;
+      container.innerHTML = `<div class="empty"><h2>Could not load your applications</h2><p>${escapeHtml2(error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-applications>Try again</button></div></div>`;
       return;
     }
     if (!applications.length) {
-      container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Nothing applied to yet.</h2><p>When you apply to a job, Claude records it here with its CV, cover letter, and what happened next.</p></div>`;
+      container.innerHTML = `<div class="empty"><h2>No applications yet</h2><p>Pick a job and choose Draft application. Your draft will appear here alongside any updates you record.</p><div class="empty-actions"><button type="button" data-view-jobs>Browse jobs</button></div></div>`;
       return;
     }
     const list = document2.createElement("div");
@@ -9736,12 +9736,12 @@ ${incoming}`;
       row.dataset.company = app.company;
       row.dataset.role = app.role;
       const files = [
-        app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml2(app.cvFile)}">CV</button>` : "",
+        app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml2(app.cvFile)}">R\xE9sum\xE9</button>` : "",
         app.coverLetterFile ? `<button type="button" class="ghost" data-file="${escapeHtml2(app.coverLetterFile)}">Cover letter</button>` : "",
         app.archive ? `<button type="button" class="ghost" data-reveal="${escapeHtml2(app.archive)}">Show folder</button>` : ""
       ].filter(Boolean).join("");
       row.innerHTML = `<div class="job-head"><h3>${escapeHtml2(app.company || "Unknown company")} \xB7 ${escapeHtml2(app.role || "role")}</h3><span class="pill${app.open ? " pill-open" : ""}">${escapeHtml2(statusLabel(app.status))}</span></div>
-      <p class="job-meta">${[app.date ? escapeHtml2(`applied ${app.date}`) : "", escapeHtml2(app.channel || ""), app.fit ? escapeHtml2(`fit ${app.fit}`) : "", app.deadline ? `<strong>deadline ${escapeHtml2(app.deadline)}</strong>` : ""].filter(Boolean).join(" \xB7 ")}</p>
+      <p class="job-meta">${[app.date ? escapeHtml2(app.date) : "", escapeHtml2(app.channel || ""), app.fit ? escapeHtml2(`Fit ${app.fit}`) : "", app.deadline ? `<strong>Deadline ${escapeHtml2(app.deadline)}</strong>` : ""].filter(Boolean).join(" \xB7 ")}</p>
       ${app.notes ? `<p class="app-notes">${escapeHtml2(app.notes)}</p>` : ""}
       <div class="row-actions">${files}<button type="button" data-app-action="outcome">Record what happened</button><button type="button" class="ghost" data-app-action="interview">Prepare for interview</button><button type="button" class="ghost" data-app-action="email">Check email</button></div>`;
       list.append(row);
@@ -10369,15 +10369,40 @@ ${multiline}` : rendered;
     }
   }
   function renderSidebar(container, commands2) {
+    const document2 = container.ownerDocument;
+    const primary = primaryCommands(commands2);
+    const featured = ["scrape", "apply", "interview"];
+    const details = document2.createElement("details");
+    details.className = "secondary-steps";
+    const summary = document2.createElement("summary");
+    summary.textContent = "More job search tasks";
+    details.append(summary);
     container.replaceChildren();
-    primaryCommands(commands2).forEach((command, index) => {
-      const button = container.ownerDocument.createElement("button");
+    const ordered = [
+      ...featured.map((id) => primary.find((command) => command.id === id)).filter(Boolean),
+      ...primary.filter((command) => !featured.includes(command.id))
+    ];
+    for (const command of ordered) {
+      const button = document2.createElement("button");
       button.type = "button";
       button.dataset.action = command.id;
-      button.innerHTML = `<span class="n">${String(index + 1).padStart(2, "0")}</span><span><strong>${escapeHtml3(command.title)}</strong><em>${escapeHtml3(command.description || command.invocation)}</em></span>`;
-      container.append(button);
-    });
+      const [title, description] = SIDEBAR_LABELS[command.id] || [command.title, command.description];
+      button.innerHTML = `<span><strong>${escapeHtml3(title)}</strong>${description ? `<em>${escapeHtml3(description)}</em>` : ""}</span>`;
+      button.classList.toggle("primary-step", command.id === "scrape");
+      (featured.includes(command.id) ? container : details).append(button);
+    }
+    if (details.querySelector("button")) container.append(details);
   }
+  var SIDEBAR_LABELS = {
+    scrape: ["Find jobs", "R\xE9sum\xE9, job title, and location"],
+    apply: ["Draft an application", "R\xE9sum\xE9 and cover letter"],
+    interview: ["Prepare for an interview", "Practice questions and research"],
+    setup: ["Set up your profile", "Save your experience and preferences"],
+    rank: ["Rank saved jobs", "Compare how well they fit"],
+    autofill: ["Fill an application form", "Review it before you submit"],
+    outcome: ["Record an update", "Track what happened after applying"],
+    "gmail-sync": ["Check email", "Replies from employers"]
+  };
 
   // public/src/desk.js
   var deskToken = (() => {
@@ -10488,9 +10513,8 @@ ${multiline}` : rendered;
     }
     const checklist = renderChecklist(progressInfo, toolsInfo);
     return `<div class="empty" id="empty">
-    <p class="kicker">Ready when you are</p>
-    <h2>Start wherever you are.</h2>
-    <p>Add your r\xE9sum\xE9, then tell Claude what kind of job you want and where to look.</p>
+    <h2>Find your next job</h2>
+    <p>Add your r\xE9sum\xE9 and tell Claude what kind of work you want and where to look. You can review the matches in Jobs.</p>
     <div class="empty-actions">
       <button type="button" data-action="scrape">Find jobs</button>
     </div>
@@ -10614,7 +10638,9 @@ ${multiline}` : rendered;
     });
   }
   function paintFiles() {
+    const activeFile = document.activeElement?.closest("[data-artifact-id]")?.dataset.artifactId;
     renderArtifactView(filesEl, artifactState);
+    if (activeFile) filesEl.querySelector(`[data-artifact-id="${CSS.escape(activeFile)}"]`)?.focus();
   }
   function ingest(event) {
     const wasBusy = state.busy;
@@ -10696,6 +10722,7 @@ ${multiline}` : rendered;
     else if (type.startsWith("image/")) preview = { kind: "image", src: artifactRequestPath(id, "preview") };
     else if (type.includes("json")) preview = await res.json();
     else preview = { kind: "text", text: await res.text() };
+    if (artifactState.selectedId !== id) return;
     artifactState = { ...artifactState, selectedId: id, preview, confirm: null, problem: null };
     paintFiles();
   }
@@ -11681,6 +11708,10 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     }
   });
   applicationsEl.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-retry-applications]")) {
+      loadApplications();
+      return;
+    }
     const file = event.target.closest("[data-file]");
     if (file) {
       await previewWorkspaceFile(file.dataset.file);
@@ -11743,6 +11774,10 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     applicationsEl.querySelector(".file-preview")?.scrollIntoView({ block: "start" });
   }
   document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-view-jobs]")) {
+      tabs.select("jobs", { focus: true });
+      return;
+    }
     const step = event.target.closest("[data-checklist-action]");
     if (step) {
       const action = step.dataset.checklistAction;
@@ -11961,10 +11996,18 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     if (!runtimeSend({ type: "permission.mode", mode })) notice("The desk is not connected to Claude right now; try again in a moment.");
   });
   filesEl.addEventListener("click", (event) => {
+    if (event.target.closest("[data-retry-files]")) {
+      loadArtifacts();
+      return;
+    }
     const item = event.target.closest("[data-artifact-id]");
     if (item) {
-      artifactState = { ...artifactState, selectedId: item.dataset.artifactId, confirm: null };
-      showArtifactPreview(item.dataset.artifactId).catch(showArtifactProblem);
+      const id = item.dataset.artifactId;
+      artifactState = { ...artifactState, selectedId: id, preview: null, compare: null, confirm: null, problem: null };
+      paintFiles();
+      showArtifactPreview(id).catch((error) => {
+        if (artifactState.selectedId === id) showArtifactProblem(error);
+      });
       return;
     }
     const action = event.target.closest("[data-artifact-action]");
@@ -12013,11 +12056,12 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
   var gateChrome = document.getElementById("gate-chrome");
   var accountLabel = document.getElementById("account-label");
   var SIGN_IN_LABEL = "Sign in to Claude Code";
-  var INSTALL_COPY = "Desk works through Claude Code, Anthropic's own program, signed in to your own Claude account. Desk installs Claude Code with Anthropic's installer first. The sign-in itself then happens in a Claude Code window, not here.";
-  var LOGIN_COPY = "Click Sign in to Claude Code, then follow the instructions in the new window. Use the same Claude account you already use. When Claude confirms you\u2019re signed in, return to this window and click Find jobs.";
+  var INSTALL_COPY = "Desk installs Claude Code so it can search for jobs with your Claude account. This can take a few minutes.";
+  var LOGIN_COPY = "Use the Claude account you already have. Desk opens a separate sign-in window and continues here when you\u2019re signed in.";
   var authWaiter = null;
   var lastHealth = null;
   var claudeAutoStarted = false;
+  var gateCheck = document.getElementById("gate-check");
   function setGate(open, title, copy) {
     const wasOpen = document.body.classList.contains("gated");
     document.body.classList.toggle("gated", open);
@@ -12082,6 +12126,7 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
   }
   function applyHealth(health) {
     lastHealth = health;
+    gateCheck.hidden = !health.installed || health.loggedIn;
     accountLabel.textContent = describeAccount(health);
     accountLabel.classList.toggle("signed-in", Boolean(health?.loggedIn));
     accountLabel.title = health?.loggedIn ? "Signed in. Click to sign in again if chat stops with a login error." : "Sign in with Claude";
@@ -12205,6 +12250,27 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     bootstrapClaude();
   });
   gateCancel.addEventListener("click", () => post("/auth/cancel"));
+  async function verifyGateSignIn(showFeedback = false) {
+    if (gate.hidden || gateCheck.hidden || gateCheck.disabled) return;
+    gateCheck.disabled = true;
+    try {
+      const health = await readHealth();
+      if (health.loggedIn) {
+        const waiter = authWaiter;
+        authWaiter = null;
+        waiter?.resolve({ kind: waiter.kind, ok: true, health });
+        applyHealth(health);
+      } else if (showFeedback) {
+        appendGateLog("Claude is still signed out. Finish signing in in the Claude window, then check again.");
+      }
+    } catch {
+      if (showFeedback) appendGateLog("Couldn\u2019t check Claude right now. Try again in a moment.");
+    } finally {
+      gateCheck.disabled = false;
+    }
+  }
+  gateCheck.addEventListener("click", () => verifyGateSignIn(true));
+  window.addEventListener("focus", () => verifyGateSignIn());
   accountLabel?.addEventListener("click", () => recoverExpiredLogin());
   function paintGateChrome(info) {
     if (!gateChrome) return;

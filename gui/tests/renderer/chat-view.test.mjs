@@ -321,7 +321,9 @@ test("sidebar and palette render primary actions from metadata", () => {
   const palette = doc.createElement("div");
   renderSidebar(steps, commands);
   renderPaletteList(palette, filterCommands(commands, "apply"));
-  assert.deepEqual([...steps.querySelectorAll("[data-action]")].map((node) => node.dataset.action), ["setup", "scrape", "apply", "autofill"]);
+  assert.deepEqual([...steps.querySelectorAll("[data-action]")].map((node) => node.dataset.action), ["scrape", "apply", "setup", "autofill"]);
+  assert.equal(steps.querySelector(".primary-step").dataset.action, "scrape");
+  assert.ok(steps.querySelector("details [data-action='setup']"));
   assert.equal(palette.querySelector("[data-command='apply'] strong").textContent, "Apply");
 });
 

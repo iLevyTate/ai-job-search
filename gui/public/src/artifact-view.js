@@ -52,11 +52,11 @@ export function renderArtifactView(container, state, { title = "Files" } = {}) {
     return;
   }
   if (state.status === "error") {
-    container.innerHTML = `<div class="empty" data-state="error"><p class="kicker">${escapeHtml(title)}</p><h2>Could not load files.</h2><p>${escapeHtml(state.error || "Try again.")}</p></div>`;
+    container.innerHTML = `<div class="empty" data-state="error"><h2>Could not load files.</h2><p>${escapeHtml(state.error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-files>Try again</button></div></div>`;
     return;
   }
   if (state.status === "empty" || !state.artifacts.length) {
-    container.innerHTML = `<div class="empty" data-state="empty"><p class="kicker">${escapeHtml(title)}</p><h2>No files yet.</h2><p>When Claude writes a CV, cover letter, or report, it shows up here.</p></div>`;
+    container.innerHTML = `<div class="empty" data-state="empty"><h2>No generated files yet</h2><p>Draft a résumé and cover letter for a saved job, then come back here to open them.</p><div class="empty-actions"><button type="button" data-view-jobs>Browse jobs</button></div></div>`;
     return;
   }
 
@@ -80,7 +80,7 @@ export function renderArtifactView(container, state, { title = "Files" } = {}) {
       button.dataset.artifactId = artifact.id;
       button.setAttribute("role", "option");
       button.setAttribute("aria-selected", String(artifact.id === state.selectedId));
-      button.tabIndex = artifact.id === state.selectedId ? 0 : -1;
+      button.tabIndex = artifact.id === (state.selectedId || state.artifacts[0]?.id) ? 0 : -1;
       button.innerHTML = `<strong>${escapeHtml(artifact.relativePath)}</strong><em>${escapeHtml(artifact.kind)}</em>`;
       section.append(button);
     }

@@ -142,11 +142,11 @@ export function renderApplications(container, { applications = [], status = "rea
     return;
   }
   if (status === "error") {
-    container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Could not load your applications.</h2><p>${escapeHtml(error || "Try again.")}</p></div>`;
+    container.innerHTML = `<div class="empty"><h2>Could not load your applications</h2><p>${escapeHtml(error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-applications>Try again</button></div></div>`;
     return;
   }
   if (!applications.length) {
-    container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Nothing applied to yet.</h2><p>When you apply to a job, Claude records it here with its CV, cover letter, and what happened next.</p></div>`;
+    container.innerHTML = `<div class="empty"><h2>No applications yet</h2><p>Pick a job and choose Draft application. Your draft will appear here alongside any updates you record.</p><div class="empty-actions"><button type="button" data-view-jobs>Browse jobs</button></div></div>`;
     return;
   }
   const list = document.createElement("div");
@@ -164,12 +164,12 @@ export function renderApplications(container, { applications = [], status = "rea
     row.dataset.company = app.company;
     row.dataset.role = app.role;
     const files = [
-      app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.cvFile)}">CV</button>` : "",
+      app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.cvFile)}">Résumé</button>` : "",
       app.coverLetterFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.coverLetterFile)}">Cover letter</button>` : "",
       app.archive ? `<button type="button" class="ghost" data-reveal="${escapeHtml(app.archive)}">Show folder</button>` : "",
     ].filter(Boolean).join("");
     row.innerHTML = `<div class="job-head"><h3>${escapeHtml(app.company || "Unknown company")} · ${escapeHtml(app.role || "role")}</h3><span class="pill${app.open ? " pill-open" : ""}">${escapeHtml(statusLabel(app.status))}</span></div>
-      <p class="job-meta">${[app.date ? escapeHtml(`applied ${app.date}`) : "", escapeHtml(app.channel || ""), app.fit ? escapeHtml(`fit ${app.fit}`) : "", app.deadline ? `<strong>deadline ${escapeHtml(app.deadline)}</strong>` : ""].filter(Boolean).join(" · ")}</p>
+      <p class="job-meta">${[app.date ? escapeHtml(app.date) : "", escapeHtml(app.channel || ""), app.fit ? escapeHtml(`Fit ${app.fit}`) : "", app.deadline ? `<strong>Deadline ${escapeHtml(app.deadline)}</strong>` : ""].filter(Boolean).join(" · ")}</p>
       ${app.notes ? `<p class="app-notes">${escapeHtml(app.notes)}</p>` : ""}
       <div class="row-actions">${files}<button type="button" data-app-action="outcome">Record what happened</button><button type="button" class="ghost" data-app-action="interview">Prepare for interview</button><button type="button" class="ghost" data-app-action="email">Check email</button></div>`;
     list.append(row);

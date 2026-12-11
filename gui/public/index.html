@@ -36,6 +36,7 @@
       <pre id="gate-log" class="gate-log" hidden></pre>
       <div class="empty-actions">
         <button type="button" id="gate-action">Sign in to Claude Code</button>
+        <button type="button" id="gate-check" class="ghost" hidden>Check sign-in</button>
         <button type="button" id="gate-cancel" class="ghost" hidden>Cancel</button>
         <button type="button" id="gate-chrome" class="ghost">Add Claude in Chrome (optional)</button>
       </div>
@@ -52,69 +53,38 @@
         <p class="brand-sub">US job search</p>
       </div>
     </header>
-    <p class="dock-rule" aria-hidden="true">The day’s work</p>
     <nav class="steps" aria-label="Steps">
-      <button type="button" data-action="setup">
-        <span class="n">01</span>
-        <span>
-          <strong>Setup</strong>
-          <em>Profile, once</em>
-        </span>
-      </button>
-      <button type="button" data-action="scrape">
-        <span class="n">02</span>
+      <button type="button" data-action="scrape" class="primary-step">
         <span>
           <strong>Find jobs</strong>
-          <em>Choose roles and locations</em>
-        </span>
-      </button>
-      <button type="button" data-action="rank">
-        <span class="n">03</span>
-        <span>
-          <strong>Rank</strong>
-          <em>Score the pile</em>
+          <em>Résumé, job title, and location</em>
         </span>
       </button>
       <button type="button" data-action="apply">
-        <span class="n">04</span>
         <span>
-          <strong>Apply</strong>
-          <em>CV + letter</em>
-        </span>
-      </button>
-      <button type="button" data-action="autofill">
-        <span class="n">05</span>
-        <span>
-          <strong>Autofill</strong>
-          <em>You submit</em>
+          <strong>Draft an application</strong>
+          <em>Résumé and cover letter</em>
         </span>
       </button>
       <button type="button" data-action="interview">
-        <span class="n">06</span>
         <span>
-          <strong>Interview</strong>
-          <em>Prep pack</em>
+          <strong>Prepare for an interview</strong>
+          <em>Practice questions and research</em>
         </span>
       </button>
-      <button type="button" data-action="outcome">
-        <span class="n">07</span>
-        <span>
-          <strong>Outcome</strong>
-          <em>What happened</em>
-        </span>
-      </button>
-      <button type="button" data-action="gmail-sync">
-        <span class="n">08</span>
-        <span>
-          <strong>Check email</strong>
-          <em id="gmail-hint">Replies from employers</em>
-        </span>
-      </button>
+      <details class="secondary-steps">
+        <summary>More job search tasks</summary>
+        <button type="button" data-action="setup"><span><strong>Set up your profile</strong><em>Save your experience and preferences</em></span></button>
+        <button type="button" data-action="rank"><span><strong>Rank saved jobs</strong><em>Compare how well they fit</em></span></button>
+        <button type="button" data-action="autofill"><span><strong>Fill an application form</strong><em>Review it before you submit</em></span></button>
+        <button type="button" data-action="outcome"><span><strong>Record an update</strong><em>Track what happened after applying</em></span></button>
+        <button type="button" data-action="gmail-sync"><span><strong>Check email</strong><em id="gmail-hint">Replies from employers</em></span></button>
+      </details>
     </nav>
-    <button type="button" id="more-steps" class="ghost more-steps">More steps… <span class="kbd">Ctrl+K</span></button>
+    <button type="button" id="more-steps" class="ghost more-steps">All tasks <span class="kbd">Ctrl+K</span></button>
     <div class="dock-tools">
-      <button type="button" id="add-documents" class="ghost">Add your CV or documents</button>
-      <button type="button" id="open-tools" class="ghost">Tools check</button>
+      <button type="button" id="add-documents" class="ghost">Add documents</button>
+      <button type="button" id="open-tools" class="ghost">Check required tools</button>
       <input type="file" id="doc-input" multiple accept=".pdf,.tex,.txt,.md,.docx,.doc,.rtf,.odt,.png,.jpg,.jpeg" hidden>
     </div>
     <div class="dock-foot">
@@ -130,7 +100,6 @@
           Steps
         </button>
         <div>
-          <p class="kicker">Your job search</p>
           <h1 id="surface-title">Conversation</h1>
           <p id="session-label" class="session">New conversation</p>
           <p id="workspace-label" class="workspace-path">Your job-search folder</p>
@@ -175,7 +144,7 @@
       </div>
       <form id="compose">
         <label class="sr-only" for="prompt">Message</label>
-        <textarea id="prompt" rows="2" placeholder="Ask anything about the search, a posting, or the next document."></textarea>
+        <textarea id="prompt" rows="2" placeholder="Ask Claude about a job, your résumé, or an application"></textarea>
         <button type="submit" id="send">Send</button>
       </form>
     </footer>
@@ -243,10 +212,10 @@
   <dialog id="mode-sheet" class="sheet" aria-labelledby="mode-title">
     <form method="dialog">
       <p class="kicker">How much Claude asks</p>
-      <h2 id="mode-title">Before acting…</h2>
+      <h2 id="mode-title">Claude’s permissions</h2>
       <div class="choice-grid">
-        <button type="button" class="choice" data-mode-choice="safe"><strong>Asks before acting</strong><em>Claude asks you before it changes a file or runs a command. Slower, and you see every step.</em></button>
-        <button type="button" class="choice" data-mode-choice="autonomous"><strong>Works on its own</strong><em>Claude creates and changes files in your job-search folder without asking. Faster; it never sends an application for you.</em></button>
+        <button type="button" class="choice" data-mode-choice="safe"><strong>Asks before acting</strong><em>Claude asks for permission when a tool requires your approval.</em></button>
+        <button type="button" class="choice" data-mode-choice="autonomous"><strong>Works on its own</strong><em>Claude can use tools and change files without waiting for your approval. Choose this only for a folder you trust.</em></button>
       </div>
       <div class="sheet-actions">
         <button type="submit" value="cancel" class="ghost">Cancel</button>

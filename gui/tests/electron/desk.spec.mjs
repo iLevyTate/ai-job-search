@@ -99,6 +99,7 @@ test.describe("Job Search Desk", () => {
       await window.getByRole("button", { name: "Find jobs", exact: true }).click();
 
       const form = window.getByRole("dialog", { name: "Find jobs" });
+      await expect(form).toBeVisible();
       const resume = form.locator('input[type="file"]');
       const submit = form.getByRole("button", { name: "Search for jobs" });
       await expect(resume).toHaveAttribute("required", "");
@@ -142,6 +143,13 @@ test.describe("Job Search Desk", () => {
       await window.locator("#stop").click();
       await expect(window.locator("#search-outcome")).toContainText("Search stopped");
       await expect(window.getByRole("button", { name: "View job results" })).toBeHidden();
+
+      await window.getByRole("tab", { name: "Files", exact: true }).click();
+      await expect(window.getByRole("heading", { name: "No generated files yet" })).toBeVisible();
+      await window.getByRole("button", { name: "Browse jobs" }).click();
+      await expect(window.getByRole("tab", { name: "Jobs", exact: true })).toBeFocused();
+      await window.getByRole("tab", { name: "Applications", exact: true }).click();
+      await expect(window.locator("#panel-applications").getByRole("button", { name: "Résumé" }).first()).toBeVisible();
     } finally {
       await app.close();
     }
@@ -166,7 +174,8 @@ test.describe("Job Search Desk", () => {
       const window = await app.firstWindow();
       await expect(window.locator("#open-cli, text=Open an existing")).toHaveCount({ timeout: 15000 }).catch(() => {});
       const openCli = window.locator("#open-cli");
-      if (await openCli.count()) await expect(openCli).toBeVisible();
+      await window.getByText("More setup options", { exact: true }).click();
+      await expect(openCli).toBeVisible();
     } finally {
       await app.close();
     }

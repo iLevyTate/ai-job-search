@@ -19,34 +19,32 @@
     <p class="brand">Desk</p>
     <p class="brand-sub">US job search</p>
     <h2>Start your job search</h2>
-    <p class="lede">Create a job-search folder, connect Claude, and tell Desk what jobs to look for.</p>
-    <p id="browse-hint" class="hint">First time here? Choose Start a new job search. If you already have a Job Search Desk folder from before, open it.</p>
-    <p id="smartscreen-hint" class="hint" hidden>If Windows said it protected your PC, click More info, then Run anyway. That warning is a missing signature, not a virus scan.</p>
+    <p class="lede">Set up your folder and connect Claude. Then you can add a résumé and tell Desk what jobs to find.</p>
+    <p id="browse-hint" class="hint" hidden></p>
     <div id="found-list" class="found-list" hidden></div>
     <div class="choice-grid">
-      <button type="button" id="clone-folder" class="choice">
-        <span class="n">01</span>
+      <button type="button" id="clone-folder" class="choice first-run-primary">
         <strong>Start a new job search</strong>
-        <em>Creates a Job Search Desk folder in Documents. Needs an internet connection.</em>
+        <em>Creates your folder in Documents</em>
       </button>
       <button type="button" id="open-folder" class="choice">
-        <span class="n">02</span>
-        <strong>Open a folder from before</strong>
+        <strong>Open an existing job search</strong>
         <em id="open-folder-hint">A job-search folder you set up earlier</em>
       </button>
-      <button type="button" id="open-cli" class="choice wide">
-        <span class="n">03</span>
-        <strong>Open in a terminal instead</strong>
-        <em>For people who prefer typing commands. Everything Desk does also works there.</em>
-      </button>
-    </div>
-    <button type="button" id="choose-folder" class="link">Create your job-search folder somewhere else</button>
-    <p id="claude-prep" class="hint">Getting Claude Code ready…</p>
-    <p id="chrome-prep" class="hint">Checking Claude in Chrome…</p>
-    <div id="chrome-actions" class="empty-actions" hidden>
-      <button type="button" id="add-chrome">Add Claude in Chrome (optional)</button>
     </div>
     <p id="first-run-status" class="status first-run-status" role="status"></p>
+    <p id="claude-prep" class="hint">Getting Claude Code ready…</p>
+    <details class="first-run-options">
+      <summary>More setup options</summary>
+      <div class="empty-actions">
+        <button type="button" id="choose-folder" class="ghost">Choose where to create the folder</button>
+        <button type="button" id="open-cli" class="ghost">Open in a terminal</button>
+      </div>
+      <p id="chrome-prep" class="hint">Checking Claude in Chrome…</p>
+      <div id="chrome-actions" class="empty-actions" hidden>
+        <button type="button" id="add-chrome">Add Claude in Chrome</button>
+      </div>
+    </details>
   </main>
   <script>
     const status = document.getElementById("first-run-status");
@@ -151,7 +149,10 @@
       if (!desk?.listWorkspaces) return;
       try {
         const info = await desk.listWorkspaces();
-        if (info?.hint) hint.textContent = info.hint;
+        if (info?.hint && info?.found?.length) {
+          hint.textContent = info.hint;
+          hint.hidden = false;
+        }
         if (info?.openHint) openHint.textContent = info.openHint;
         if (!info?.found?.length) return;
         foundList.hidden = false;
@@ -276,11 +277,6 @@
           window.clearInterval(poll);
         }
       }, 2000);
-    }
-
-    if (/Windows/i.test(navigator.userAgent)) {
-      const warn = document.getElementById("smartscreen-hint");
-      if (warn) warn.hidden = false;
     }
 
     showFound();

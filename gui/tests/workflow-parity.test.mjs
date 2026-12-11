@@ -57,7 +57,7 @@ test("primary sidebar derives from metadata and Apply keeps pasted newlines", as
   renderSidebar(nav, commands);
   assert.deepEqual(
     [...nav.querySelectorAll("[data-action]")].map((node) => node.dataset.action),
-    primary,
+    ["scrape", "apply", "interview", "setup", "rank", "autofill", "outcome", "gmail-sync"],
   );
 });
 
