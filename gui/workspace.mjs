@@ -437,7 +437,26 @@ export function posixQuote(word) {
  * writes that window: whatever Claude Code prints or asks for stays between
  * the person and Anthropic's own program.
  */
-export function openClaudeTerminal(root, command, env, { args = [], title = "Job Search CLI" } = {}) {
+export function openClaudeTerminal(root, command, env, { args = [], title = "Job Search CLI", confirmLaunch = false } = {}) {
+  function launchResult(child) {
+    child.unref();
+    if (!confirmLaunch) {
+      child.on("error", () => {});
+      return { ok: true, root };
+    }
+    return new Promise((resolve) => {
+      const failed = { error: "Could not open the Claude sign-in window.", root };
+      // Windows start and macOS osascript report whether they opened the
+      // window via their exit status. Linux terminals may stay open.
+      const timeout = setTimeout(() => resolve(child.pid ? { ok: true, root } : failed), 3000);
+      const finish = (result) => {
+        clearTimeout(timeout);
+        resolve(result);
+      };
+      child.once("error", () => finish(failed));
+      child.once("exit", (code) => finish(code === 0 ? { ok: true, root } : failed));
+    });
+  }
   const ready = commandLooksInstalled(command);
   if (process.platform === "win32") {
     const launch = windowsCliLaunch(command, ready, args);
@@ -453,9 +472,7 @@ export function openClaudeTerminal(root, command, env, { args = [], title = "Job
       windowsHide: false,
       windowsVerbatimArguments: verbatim,
     });
-    child.on("error", () => {});
-    child.unref();
-    return { ok: true, root };
+    return launchResult(child);
   }
   if (process.platform === "darwin") {
     // Terminal runs the script through the login shell, so every word is
@@ -468,9 +485,7 @@ export function openClaudeTerminal(root, command, env, { args = [], title = "Job
       detached: true,
       stdio: "ignore",
     });
-    child.on("error", () => {});
-    child.unref();
-    return { ok: true, root };
+    return launchResult(child);
   }
   const argv = ready ? [command, ...args] : ["bash"];
   const terminals = [
@@ -482,9 +497,7 @@ export function openClaudeTerminal(root, command, env, { args = [], title = "Job
   for (const [bin, terminalArgs] of terminals) {
     if (!hasBinary(bin, env)) continue;
     const child = spawn(bin, terminalArgs, { cwd: root, env, detached: true, stdio: "ignore" });
-    child.on("error", () => {});
-    child.unref();
-    return { ok: true, root };
+    return launchResult(child);
   }
   return { error: "Could not open a terminal window on this computer. You can keep working here; nothing is lost." };
 }
@@ -499,7 +512,7 @@ export function openClaudeLogin(root, env = process.env) {
   if (!commandLooksInstalled(command)) {
     return { error: "Claude Code is not installed yet.", root };
   }
-  return openClaudeTerminal(root, command, runEnv, { args: ["auth", "login"], title: "Claude Code sign-in" });
+  return openClaudeTerminal(root, command, runEnv, { args: ["auth", "login"], title: "Claude Code sign-in", confirmLaunch: true });
 }
 
 export function startCli(root, { inherit = false, env = process.env } = {}) {

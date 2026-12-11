@@ -144,13 +144,16 @@ export function setJobMark(workspace, key, mark) {
   return marks;
 }
 
-export function readJobs(workspace) {
+export function readJobs(workspace, { strict = false } = {}) {
   let seen = {};
   try {
-    const data = JSON.parse(readTextIfExists(join(workspace, SEEN_FILE)) || "{}");
+    const data = JSON.parse(readFileSync(join(workspace, SEEN_FILE), "utf8"));
+    if (!data?.seen || typeof data.seen !== "object" || Array.isArray(data.seen)) {
+      throw new Error("Invalid saved job list");
+    }
     seen = data && typeof data.seen === "object" && data.seen ? data.seen : {};
-  } catch {
-    seen = {};
+  } catch (error) {
+    if (strict && error.code !== "ENOENT") throw error;
   }
   const marks = readMarks(workspace);
   const applications = readApplications(workspace);
@@ -215,7 +218,8 @@ export function readProgress(workspace) {
   return {
     steps,
     next: next?.id || null,
-    counts: { documents: documents.count, jobs: jobs.length, applications: applications.length },
+    counts: { documents: documents.count, resumes: documents.resumeNames.length, jobs: jobs.length, applications: applications.length },
+    resumeNames: documents.resumeNames,
     gmail: readGmailStatus(workspace),
   };
 }
@@ -235,21 +239,23 @@ export function readGmailStatus(workspace) {
 }
 
 const DOCUMENT_KINDS = ["cv", "linkedin", "diplomas", "references", "postings"];
+const READABLE_RESUME = /\.(pdf|txt|md|tex)$/i;
 
 function countDocuments(workspace) {
   let count = 0;
-  const perKind = {};
+  let resumeNames = [];
   for (const kind of DOCUMENT_KINDS) {
     let files = [];
     try {
-      files = readdirSync(join(workspace, "documents", kind)).filter((name) => !name.startsWith(".") && !/^readme/i.test(name));
+      files = readdirSync(join(workspace, "documents", kind), { withFileTypes: true })
+        .filter((entry) => entry.isFile() && !entry.name.startsWith(".") && !/^readme\./i.test(entry.name));
     } catch {
       files = [];
     }
-    perKind[kind] = files.length;
+    if (kind === "cv") resumeNames = files.filter((entry) => READABLE_RESUME.test(entry.name)).map((entry) => entry.name);
     count += files.length;
   }
-  return { count, perKind };
+  return { count, resumeNames };
 }
 
 // ---------------------------------------------------------------------------
@@ -263,8 +269,9 @@ const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 export function safeDocumentName(name) {
   const base = basename(String(name || "")).replace(/[\\/:*?"<>|\u0000-\u001f -]+/g, "-").trim();
   if (!base || base.startsWith(".") || DEVICE_NAME.test(base)) return "";
-  if (!DOCUMENT_EXTENSIONS.has(extname(base).toLowerCase())) return "";
-  return base.slice(0, 120);
+  const extension = extname(base);
+  if (!DOCUMENT_EXTENSIONS.has(extension.toLowerCase())) return "";
+  return base.slice(0, Math.min(base.length - extension.length, 120 - extension.length)) + extension;
 }
 
 export function saveDocument(workspace, { name, kind = "cv", bytes }) {
@@ -284,6 +291,43 @@ export function saveDocument(workspace, { name, kind = "cv", bytes }) {
   }
   writeFileSync(target, bytes, { mode: 0o600 });
   return { relativePath: relative(workspace, target).split(sep).join("/"), kind: folder };
+}
+
+export async function saveResume(workspace, { name, bytes }) {
+  const safe = safeDocumentName(name);
+  if (!safe || (!READABLE_RESUME.test(safe) && !/\.docx$/i.test(safe))) {
+    throw new Error("Choose a PDF, Word (.docx), or text file for your résumé.");
+  }
+  if (!bytes?.length) throw new Error("That file is empty. Choose a different copy of your résumé.");
+  if (bytes.length > MAX_DOCUMENT_BYTES) throw new Error("That file is larger than 25 MB.");
+  if (/\.pdf$/i.test(safe)) {
+    if (!/%PDF-\d+\.\d+/.test(bytes.subarray(0, 1024).toString("latin1"))
+      || !bytes.subarray(-2048).includes(Buffer.from("%%EOF"))) {
+      throw new Error("Desk couldn’t read that PDF. Open your résumé and save a new PDF copy.");
+    }
+    return saveDocument(workspace, { name: safe, bytes });
+  }
+  if (READABLE_RESUME.test(safe)) {
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      throw new Error("Desk couldn’t read that text file. Save your résumé as PDF or Word (.docx).");
+    }
+    if (!text.trim() || text.includes("\0")) throw new Error("Desk couldn’t find text in that file. Choose a different copy.");
+    return saveDocument(workspace, { name: safe, bytes });
+  }
+
+  let text;
+  try {
+    const { default: mammoth } = await import("mammoth");
+    const result = await mammoth.extractRawText({ buffer: bytes }, { externalFileAccess: false });
+    text = result.value.trim();
+  } catch {
+    throw new Error("Desk couldn’t read that Word file. Open it in Word, save a copy as PDF, and add the PDF.");
+  }
+  if (!text) throw new Error("Desk couldn’t find résumé text in that Word file. Choose a copy with selectable text.");
+  return saveDocument(workspace, { name: `${safe.slice(0, -5)}.txt`, bytes: Buffer.from(text) });
 }
 
 // ---------------------------------------------------------------------------

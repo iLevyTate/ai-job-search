@@ -32,6 +32,24 @@ export function primaryCommands(commands) {
 // posting" pair that /apply and /import take.
 
 const PASTE_FIELD = "paste";
+const GUIDED_SEARCH_PREFIX = "/scrape\n\nRun a guided search using these preferences for this search only:\n";
+
+export function guidedSearchPrompt(criteria) {
+  return `${GUIDED_SEARCH_PREFIX}${JSON.stringify(criteria)}\nUse the role and location above in place of the default search queries. Use the WebSearch fallback directly and use WebFetch to verify postings. Skip setup, shell commands, and portal CLIs. Read the résumé only as background for fit and keep its personal information out of search queries. Prioritize employer career pages. Verify each posting and its location or remote eligibility before saving it through the job scraper workflow with the file tools. Stop after saving three strong matches, or after checking up to ten promising postings, whichever comes first. Briefly summarize the outcome and direct me to Jobs, or explain what to change if there were no matches.`;
+}
+
+function guidedSearchSummary(text) {
+  if (!text.startsWith(GUIDED_SEARCH_PREFIX)) return "";
+  try {
+    const { role, location } = JSON.parse(text.slice(GUIDED_SEARCH_PREFIX.length).split("\n", 1)[0]);
+    if (typeof role === "string" && typeof location === "string") {
+      return `Find ${role} jobs in ${location}`;
+    }
+  } catch {
+    // Display incomplete or manually edited commands as entered.
+  }
+  return "";
+}
 
 function hasKind(command, kind) {
   return (command.arguments || []).some((argument) => argument.kind === kind);
@@ -455,6 +473,10 @@ function bodyHtml(card, { markdown } = {}) {
     return `<p class="tool done">Saved ${escapeHtml(card.payload.relativePath || "a file")}</p>`;
   }
   const text = card.payload.text || card.payload.reason || "";
+  if (card.type === "user.message") {
+    const summary = guidedSearchSummary(text);
+    if (summary) return `<p>${escapeHtml(summary)}</p>`;
+  }
   if (card.type === "turn.failed" && isExpiredAuthError(text)) {
     return `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>
       <p class="hint">Your Claude login expired. Sign in again in this window, then retry the step.</p>

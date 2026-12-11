@@ -379,7 +379,10 @@ ipcMain.handle("ensure-claude", async () => claudeBootstrap.ensure());
 ipcMain.handle("claude-chrome-status", async () => chromeExtensionStatus());
 ipcMain.handle("install-claude-chrome", async () => ({ ok: true, ...installClaudeChrome() }));
 
-ipcMain.handle("clone-workspace", async () => {
+ipcMain.handle("clone-workspace", async (_event, useDefault) => {
+  if (useDefault === true) {
+    return createAndOpenWorkspace(join(app.getPath("documents"), "Job Search Desk"));
+  }
   const destParent = await dialog.showOpenDialog(mainWindow, {
     title: "Choose where to create ai-job-search",
     defaultPath: defaultBrowseDir(),
@@ -400,6 +403,10 @@ ipcMain.handle("clone-workspace", async () => {
       return { error: humanWorkspaceError(err?.message || String(err)) };
     }
   }
+  return createAndOpenWorkspace(dest);
+});
+
+async function createAndOpenWorkspace(dest) {
   const created = await createWorkspace(dest);
   if (created.error) return created;
   try {
@@ -408,7 +415,7 @@ ipcMain.handle("clone-workspace", async () => {
   } catch (err) {
     return { error: err.message || "The workspace was created but the desk could not start." };
   }
-});
+}
 
 const hasLock = app.requestSingleInstanceLock();
 if (!hasLock) {

@@ -9630,7 +9630,7 @@ ${incoming}`;
     const bits = [job.company, job.location, job.portal ? `via ${job.portal}` : "", job.firstSeen ? `found ${job.firstSeen}` : ""].filter(Boolean);
     return bits.map(escapeHtml2).join(" \xB7 ");
   }
-  function renderJobs(container, { jobs = [], filter = "open", query = "", status = "ready", error = "", sample = null } = {}) {
+  function renderJobs(container, { jobs = [], filter = "open", query = "", status = "ready", error = "", sample = null, scope = null } = {}) {
     const document2 = container.ownerDocument;
     container.replaceChildren();
     if (status === "loading") {
@@ -9638,8 +9638,12 @@ ${incoming}`;
       return;
     }
     if (status === "error") {
-      container.innerHTML = `<div class="empty"><p class="kicker">Jobs</p><h2>Could not load the jobs.</h2><p>${escapeHtml2(error || "Try again.")}</p></div>`;
+      container.innerHTML = `<div class="empty"><h2>Could not load the jobs.</h2><p>${escapeHtml2(error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-jobs>Try again</button></div></div>`;
       return;
+    }
+    if (scope) {
+      container.insertAdjacentHTML("beforeend", '<div class="list-toolbar"><strong>Matches from your latest search</strong><button type="button" class="link" data-show-all-jobs>Show all saved jobs</button></div>');
+      jobs = jobs.filter((job) => scope.has(job.key));
     }
     if (!jobs.length) {
       const practice = sample ? `<div class="job-list"><article class="job-row bucket-new sample" data-job-key="${escapeHtml2(sample.key)}">
@@ -9661,7 +9665,7 @@ ${incoming}`;
     const list = document2.createElement("div");
     list.className = "job-list";
     if (!shown.length) {
-      list.innerHTML = `<p class="list-empty">Nothing here${query ? " for that search" : ""}.</p>`;
+      list.innerHTML = query ? '<p class="list-empty">No jobs match this filter. Clear the search box to see more.</p>' : '<div class="list-empty"><p>No jobs in this view.</p><button type="button" class="link" data-action="scrape">Find jobs</button></div>';
     }
     for (const job of shown) {
       const row = document2.createElement("article");
@@ -9670,12 +9674,14 @@ ${incoming}`;
       const title = job.url ? `<a href="${escapeHtml2(job.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml2(job.title || "Untitled posting")}</a>` : escapeHtml2(job.title || "Untitled posting");
       const notes = job.strengths.length || job.gaps.length ? `<details class="job-notes"><summary>Why this score</summary>${job.strengths.length ? `<p><strong>For you:</strong> ${job.strengths.map(escapeHtml2).join(" \xB7 ")}</p>` : ""}${job.gaps.length ? `<p><strong>Gaps:</strong> ${job.gaps.map(escapeHtml2).join(" \xB7 ")}</p>` : ""}</details>` : "";
       const applied = job.bucket === "applied" ? `<span class="pill pill-applied">Applied${job.applicationStatus ? ` \xB7 ${escapeHtml2(job.applicationStatus)}` : ""}</span>` : "";
-      const actions = job.bucket === "applied" ? "" : `<div class="row-actions">
-          ${job.url ? `<button type="button" data-job-action="apply">Apply</button>` : `<button type="button" data-job-action="apply" title="No link was saved for this posting; Claude will ask you to paste it">Apply</button>`}
+      const closed = job.scraperStatus === "expired" || job.scraperStatus === "skipped";
+      const actions = job.bucket === "applied" || closed ? "" : `<div class="row-actions">
+          <button type="button" data-job-action="apply">Draft application</button>
           ${job.url ? `<button type="button" class="ghost" data-job-action="autofill">Autofill</button>` : ""}
           ${job.bucket === "interested" ? `<button type="button" class="ghost" data-job-action="unmark">Not interested after all</button>` : job.bucket === "ignored" ? `<button type="button" class="ghost" data-job-action="unmark">Bring back</button>` : `<button type="button" class="ghost" data-job-action="interested">Interested</button><button type="button" class="ghost" data-job-action="ignore">Ignore</button>`}
         </div>`;
-      row.innerHTML = `<div class="job-head"><h3>${title}</h3>${rankBadge(job)}${applied}</div><p class="job-meta">${jobMeta(job)}${job.deadline ? ` \xB7 <strong>deadline ${escapeHtml2(job.deadline)}</strong>` : ""}</p>${notes}${actions}`;
+      const availability = closed ? `<span class="pill">${job.scraperStatus === "expired" ? "Closed" : "Skipped"}</span>` : "";
+      row.innerHTML = `<div class="job-head"><h3>${title}</h3>${rankBadge(job)}${applied}${availability}</div><p class="job-meta">${jobMeta(job)}${job.deadline ? ` \xB7 <strong>deadline ${escapeHtml2(job.deadline)}</strong>` : ""}</p>${notes}${actions}`;
       list.append(row);
     }
     container.append(list);
@@ -9877,6 +9883,22 @@ ${incoming}`;
     return commands2.filter((command) => Number.isFinite(command.primaryOrder)).sort((left, right) => left.primaryOrder - right.primaryOrder);
   }
   var PASTE_FIELD = "paste";
+  var GUIDED_SEARCH_PREFIX = "/scrape\n\nRun a guided search using these preferences for this search only:\n";
+  function guidedSearchPrompt(criteria) {
+    return `${GUIDED_SEARCH_PREFIX}${JSON.stringify(criteria)}
+Use the role and location above in place of the default search queries. Use the WebSearch fallback directly and use WebFetch to verify postings. Skip setup, shell commands, and portal CLIs. Read the r\xE9sum\xE9 only as background for fit and keep its personal information out of search queries. Prioritize employer career pages. Verify each posting and its location or remote eligibility before saving it through the job scraper workflow with the file tools. Stop after saving three strong matches, or after checking up to ten promising postings, whichever comes first. Briefly summarize the outcome and direct me to Jobs, or explain what to change if there were no matches.`;
+  }
+  function guidedSearchSummary(text) {
+    if (!text.startsWith(GUIDED_SEARCH_PREFIX)) return "";
+    try {
+      const { role, location: location2 } = JSON.parse(text.slice(GUIDED_SEARCH_PREFIX.length).split("\n", 1)[0]);
+      if (typeof role === "string" && typeof location2 === "string") {
+        return `Find ${role} jobs in ${location2}`;
+      }
+    } catch {
+    }
+    return "";
+  }
   function hasKind(command, kind) {
     return (command.arguments || []).some((argument) => argument.kind === kind);
   }
@@ -10229,6 +10251,10 @@ ${multiline}` : rendered;
       return `<p class="tool done">Saved ${escapeHtml3(card.payload.relativePath || "a file")}</p>`;
     }
     const text = card.payload.text || card.payload.reason || "";
+    if (card.type === "user.message") {
+      const summary = guidedSearchSummary(text);
+      if (summary) return `<p>${escapeHtml3(summary)}</p>`;
+    }
     if (card.type === "turn.failed" && isExpiredAuthError(text)) {
       return `<p>${escapeHtml3(text).replace(/\n/g, "<br>")}</p>
       <p class="hint">Your Claude login expired. Sign in again in this window, then retry the step.</p>
@@ -10464,16 +10490,11 @@ ${multiline}` : rendered;
     return `<div class="empty" id="empty">
     <p class="kicker">Ready when you are</p>
     <h2>Start wherever you are.</h2>
-    <p>New here? Start with <strong>Setup</strong>: it asks a few questions about you, once. Already set up? Click <strong>Find jobs</strong> to search the job boards, or just type what you need below.</p>
-    ${checklist || `<div class="empty-actions">
-      <button type="button" data-action="setup">Start with setup</button>
-      <button type="button" data-action="scrape" class="ghost">Find jobs now</button>
-    </div>`}
-    <div class="suggestions" aria-label="Suggested starts">
-      <button type="button" data-prompt="Which of these roles should I prioritize this week?">Prioritize this week</button>
-      <button type="button" data-action="rank">Rank what we have</button>
-      <button type="button" data-action="interview">Prep for an interview</button>
+    <p>Add your r\xE9sum\xE9, then tell Claude what kind of job you want and where to look.</p>
+    <div class="empty-actions">
+      <button type="button" data-action="scrape">Find jobs</button>
     </div>
+    ${progressInfo?.counts?.jobs ? checklist : ""}
   </div>`;
   }
   var purifyHooked = false;
@@ -10602,6 +10623,7 @@ ${multiline}` : rendered;
     else paintChat();
     if (!replayingTranscript && state.busy !== wasBusy) setBusy(state.busy);
     if (!replayingTranscript) {
+      trackGuidedSearch(event);
       if (event.type === "turn.completed") announce("Claude replied.");
       else if (event.type === "turn.failed") announce(`Problem: ${event.payload?.text || "the turn failed."}`);
       else if (event.type === "question.requested") announce("Claude has a question for you.");
@@ -10782,7 +10804,7 @@ ${multiline}` : rendered;
       }
       setMenu(false);
       setBusy(true);
-      requestNotificationPermission();
+      if (!guidedSearch.open) requestNotificationPermission();
       const messageId = `m-${Date.now()}`;
       if (runtimeSend({ type: "user.message", messageId, text })) {
         inFlightSends.set(messageId, text);
@@ -10827,7 +10849,9 @@ ${multiline}` : rendered;
         state = { ...state, queued: state.queued.filter((item) => item.id !== message.messageId) };
         const text = inFlightSends.get(message.messageId);
         inFlightSends.delete(message.messageId);
-        if (text && !promptEl.value.trim()) {
+        if (text && text === guidedSearchRun?.prompt) {
+          finishGuidedSearch("failed");
+        } else if (text && !promptEl.value.trim()) {
           promptEl.value = text;
           sizePrompt();
         }
@@ -10860,6 +10884,10 @@ ${multiline}` : rendered;
     }
     const command = commands.find((item) => item.id === name);
     setMenu(false);
+    if (name === "scrape") {
+      openGuidedSearch();
+      return;
+    }
     if (command && commandNeedsInput(command)) {
       openCommandSheet(command);
       return;
@@ -10979,7 +11007,9 @@ ${multiline}` : rendered;
       if (inFlightSends.size) {
         for (const [messageId, text] of inFlightSends) {
           state = { ...state, queued: state.queued.filter((item) => item.id !== messageId) };
-          if (text && !promptEl.value.trim()) {
+          if (text && text === guidedSearchRun?.prompt) {
+            finishGuidedSearch("failed");
+          } else if (text && !promptEl.value.trim()) {
             promptEl.value = text;
             sizePrompt();
           }
@@ -11082,6 +11112,7 @@ ${multiline}` : rendered;
   source.addEventListener("idle", () => {
     if (runtimeMode) return;
     closingOld = false;
+    if (guidedSearchRun?.turnId) finishGuidedSearch(guidedSearchRun.stopRequested ? "stopped" : "completed");
     if (state.busy) sseEvent("turn.interrupted", {});
     sseTurnClosed = true;
     setBusy(false);
@@ -11156,6 +11187,7 @@ ${multiline}` : rendered;
     });
   });
   stopBtn.addEventListener("click", async () => {
+    if (guidedSearchRun) guidedSearchRun.stopRequested = true;
     if (runtimeSend({ type: "turn.interrupt" })) return;
     try {
       const res = await post("/stop");
@@ -11192,6 +11224,7 @@ ${multiline}` : rendered;
     } catch {
     }
     paintGmailHint();
+    if (guidedSearch.open) updateResumeHelp();
     if (!state.cards.size) paintChat();
   }
   async function loadTools({ refresh = false } = {}) {
@@ -11212,8 +11245,8 @@ ${multiline}` : rendered;
     paintJobs();
     try {
       const res = await fetch("/jobs");
-      if (!res.ok) throw new Error("Could not read the job list.");
-      const body = await res.json();
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not read the job list.");
       jobsState = {
         ...jobsState,
         jobs: body.jobs || [],
@@ -11581,6 +11614,16 @@ ${multiline}` : rendered;
 ${jobsState.samplePosting}`);
   }
   jobsEl.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-show-all-jobs]")) {
+      jobsState = { ...jobsState, scope: null, filter: "open", query: "" };
+      paintJobs();
+      jobsEl.querySelector("[data-job-search], [data-action='scrape']")?.focus();
+      return;
+    }
+    if (event.target.closest("[data-retry-jobs]")) {
+      loadJobs();
+      return;
+    }
     const filter = event.target.closest("[data-job-filter]");
     if (filter) {
       const chosen = filter.dataset.jobFilter;
@@ -11729,11 +11772,7 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     for (const file of list) {
       try {
         const kind = /linkedin/i.test(file.name) ? "linkedin" : "cv";
-        const res = await fetch(`/documents?name=${encodeURIComponent(file.name)}&kind=${kind}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "The upload did not finish.");
-        saved.push(body.relativePath);
-        if (body.progress) progressInfo = body.progress;
+        saved.push(await saveDeskDocument(file, kind));
       } catch (error) {
         notice(`${file.name}: ${error.message}`);
       }
@@ -11742,6 +11781,146 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     notice(`Added ${saved.length === 1 ? saved[0] : `${saved.length} files`} to your documents folder. Run Setup and Claude reads ${saved.length === 1 ? "it" : "them"}.`);
     if (!state.cards.size) paintChat();
   }
+  async function saveDeskDocument(file, kind) {
+    const res = await fetch(`/documents?name=${encodeURIComponent(file.name)}&kind=${kind}`, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": "application/octet-stream" }
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.relativePath) throw new Error(body.error || "The upload did not finish. Choose the file and try again.");
+    if (body.progress) progressInfo = body.progress;
+    return body.relativePath;
+  }
+  var guidedSearch = document.getElementById("guided-search");
+  var guidedForm = document.getElementById("guided-search-form");
+  var searchResume = document.getElementById("search-resume");
+  var resumeChoice = document.getElementById("saved-resume-choice");
+  var resumeHelp = document.getElementById("search-resume-help");
+  var searchError = document.getElementById("guided-search-error");
+  var searchSubmit = guidedForm.querySelector('[type="submit"]');
+  var searchClose = document.getElementById("guided-search-close");
+  var searchResults = document.getElementById("search-results");
+  var searchOutcome = document.getElementById("search-outcome");
+  var searchAgain = document.getElementById("search-again");
+  var resumeInstructions = resumeHelp.textContent;
+  var savedResume = "";
+  var savedResumeName = "";
+  var guidedSearchRun = null;
+  var latestSearchKeys = null;
+  searchResults.addEventListener("click", () => {
+    jobsState = { ...jobsState, scope: latestSearchKeys, filter: "open", query: "" };
+    if (selectedTab === "jobs") loadJobs();
+    else tabs.select("jobs");
+  });
+  function trackGuidedSearch(event) {
+    const run = guidedSearchRun;
+    if (!run) return;
+    if (event.type === "user.message" && event.payload?.text === run.prompt) {
+      run.turnId = event.turnId;
+    }
+    if (!run.turnId || run.turnId !== event.turnId) return;
+    if (event.type === "turn.completed") finishGuidedSearch("completed");
+    if (event.type === "turn.failed") finishGuidedSearch("failed");
+    if (event.type === "turn.interrupted") finishGuidedSearch("stopped");
+  }
+  async function readJobList() {
+    const res = await fetch("/jobs");
+    if (!res.ok) throw new Error("Could not read your jobs. Try again.");
+    return (await res.json()).jobs || [];
+  }
+  async function finishGuidedSearch(outcome) {
+    const run = guidedSearchRun;
+    if (!run || run.finishing) return;
+    run.finishing = true;
+    try {
+      if (outcome === "completed") {
+        const matches = (await readJobList()).filter((job) => job.bucket === "new" && !run.previousKeys.has(job.key));
+        latestSearchKeys = new Set(matches.map((job) => job.key));
+        searchOutcome.textContent = matches.length ? `Found ${matches.length} new ${matches.length === 1 ? "match" : "matches"}.` : "No new matches. Try a different job title or a wider area.";
+        searchResults.hidden = !matches.length;
+      } else {
+        searchOutcome.textContent = outcome === "stopped" ? "Search stopped. Open Find jobs to try again." : "The search couldn\u2019t finish. Open Find jobs to try again.";
+      }
+    } catch {
+      searchOutcome.textContent = "Couldn\u2019t load the matches. Open Jobs to try again.";
+    } finally {
+      searchAgain.hidden = !searchResults.hidden;
+      guidedSearchRun = null;
+    }
+  }
+  function updateResumeHelp(selected = resumeChoice.value) {
+    const names = progressInfo?.resumeNames || [];
+    resumeChoice.replaceChildren(new Option("Choose a saved r\xE9sum\xE9", ""), ...names.map((name) => new Option(name, name)));
+    if (names.includes(selected)) resumeChoice.value = selected;
+    else if (names.length === 1) resumeChoice.value = names[0];
+    const hasResume = names.length > 0;
+    resumeChoice.parentElement.hidden = !hasResume;
+    searchResume.required = !hasResume;
+    resumeHelp.textContent = savedResume ? `Saved ${savedResumeName}. Choose another file to use for this search.` : hasResume ? "You have a r\xE9sum\xE9 saved. Choose a different file if you want to use it instead." : resumeInstructions;
+  }
+  function openGuidedSearch() {
+    if (guidedSearch.open) return;
+    searchError.hidden = true;
+    updateResumeHelp();
+    guidedSearch.showModal();
+  }
+  searchClose.addEventListener("click", () => guidedSearch.close());
+  guidedSearch.addEventListener("cancel", (event) => {
+    if (searchSubmit.disabled) event.preventDefault();
+  });
+  guidedForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (searchSubmit.disabled) return;
+    const values = new FormData(guidedForm);
+    const role = values.get("role").trim();
+    const location2 = values.get("location").trim();
+    searchError.hidden = true;
+    if (!role || !location2 || busy || sendPending || guidedSearchRun) {
+      searchError.textContent = !role || !location2 ? "Enter the kind of job you want and where you want to work." : "Wait for Claude to finish, then try again.";
+      searchError.hidden = false;
+      return;
+    }
+    searchSubmit.disabled = true;
+    searchClose.disabled = true;
+    try {
+      const file = searchResume.files[0];
+      let resume = resumeChoice.value ? `documents/cv/${resumeChoice.value}` : "";
+      if (file) {
+        searchSubmit.textContent = "Saving r\xE9sum\xE9\u2026";
+        savedResume = await saveDeskDocument(file, "resume");
+        savedResumeName = file.name;
+        resume = savedResume;
+        searchResume.value = "";
+        updateResumeHelp(savedResume.split("/").at(-1));
+      }
+      if (!resume) throw new Error("Choose a saved r\xE9sum\xE9 or add a file to search for jobs.");
+      if (busy || sendPending) throw new Error("Wait for Claude to finish, then try again.");
+      searchSubmit.textContent = "Starting search\u2026";
+      const criteria = { role, location: location2, resume };
+      const previousKeys = new Set((await readJobList()).map((job) => job.key));
+      const prompt = guidedSearchPrompt(criteria);
+      guidedSearchRun = { prompt, previousKeys };
+      searchResults.hidden = true;
+      searchAgain.hidden = true;
+      searchOutcome.hidden = false;
+      searchOutcome.textContent = "Searching for jobs. This may take a few minutes.";
+      const sent = await runStep("scrape", prompt);
+      if (!sent) {
+        guidedSearchRun = null;
+        searchOutcome.hidden = true;
+        throw new Error(lastSendError || "The search did not start. Try again.");
+      }
+      guidedSearch.close();
+    } catch (error) {
+      searchError.textContent = error.message;
+      searchError.hidden = false;
+    } finally {
+      searchSubmit.textContent = "Search for jobs";
+      searchSubmit.disabled = false;
+      searchClose.disabled = false;
+    }
+  });
   docInput?.addEventListener("change", () => {
     uploadDocuments(docInput.files);
     docInput.value = "";
@@ -11835,7 +12014,7 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
   var accountLabel = document.getElementById("account-label");
   var SIGN_IN_LABEL = "Sign in to Claude Code";
   var INSTALL_COPY = "Desk works through Claude Code, Anthropic's own program, signed in to your own Claude account. Desk installs Claude Code with Anthropic's installer first. The sign-in itself then happens in a Claude Code window, not here.";
-  var LOGIN_COPY = "Click Sign in and a terminal window opens running Claude Code's own sign-in. Follow its steps there; it offers a Claude plan or an Anthropic Console API key and opens your browser when it needs to. When it says you are signed in, come back to this window. Desk notices on its own.";
+  var LOGIN_COPY = "Click Sign in to Claude Code, then follow the instructions in the new window. Use the same Claude account you already use. When Claude confirms you\u2019re signed in, return to this window and click Find jobs.";
   var authWaiter = null;
   var lastHealth = null;
   var claudeAutoStarted = false;
@@ -11853,10 +12032,11 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
     if (title) gateTitle.textContent = title;
     if (copy) gateCopy.textContent = copy;
     if (open) {
+      if (guidedSearch.open) guidedSearch.close();
       setMenu(false);
       gate.querySelector(".gate-card")?.focus();
     } else if (wasOpen) {
-      promptEl.focus();
+      (logEl.querySelector('[data-action="scrape"]') || promptEl).focus();
     }
   }
   function appendGateLog(text) {
@@ -11920,8 +12100,9 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
       gateAction.textContent = claudeAutoStarted ? "Waiting for Claude Code\u2026" : SIGN_IN_LABEL;
       return false;
     }
-    setGate(false);
-    return true;
+    setGate(true, "Could not check Claude Code", "Desk could not confirm your Claude sign-in. Click Try again to check the connection.");
+    gateAction.textContent = "Try again";
+    return false;
   }
   function autoStartClaude(health) {
     if (claudeAutoStarted) return;
@@ -11950,15 +12131,17 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
           if (info?.status === "failed") throw new Error(info.error || "Claude Code did not install.");
           health = info?.health || await readHealth();
         } else {
+          const completion = waitForAuth("install");
           const res = await post("/auth/install");
           if (!res.ok) throw new Error("Install is already running.");
-          const done = await waitForAuth("install");
+          const done = await completion;
           if (!done.ok) throw new Error(done.error || "Claude Code did not install.");
           health = done.health || await readHealth();
         }
       }
       if (needsLogin(health)) {
         gateAction.textContent = "Waiting for Claude Code\u2026";
+        const completion = waitForAuth("login");
         const res = await post("/auth/login");
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.running ? "Claude Code is still installing. Wait for it to finish." : "The sign-in could not start. Try again.");
@@ -11967,9 +12150,16 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
         } else if (body.opened) {
           appendGateLog("A Claude Code window opened. Finish the sign-in there; this page updates on its own.");
         } else {
-          appendGateLog(`${body.error || "No terminal window could be opened."} Open a terminal yourself and run: claude auth login`);
+          const current = await readHealth();
+          if (current.loggedIn) {
+            applyHealth(current);
+            return;
+          }
+          await post("/auth/cancel").catch(() => {
+          });
+          throw new Error("The Claude sign-in window couldn\u2019t open. Close any Claude sign-in windows and click Try again.");
         }
-        const done = await waitForAuth("login");
+        const done = await completion;
         if (done.kind === "cancel") {
           gateTitle.textContent = "Sign-in cancelled";
           gateCopy.textContent = `No problem. Click ${SIGN_IN_LABEL} when you are ready.`;
@@ -11980,11 +12170,11 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
         if (!done.ok) throw new Error(done.error || "Claude Code still reports signed out. Finish the sign-in in its window, then try again.");
         health = done.health || await readHealth();
       }
-      if (health.loggedIn || !needsLogin(health) && !needsInstall(health)) {
+      if (health.loggedIn) {
         applyHealth(health);
         return;
       }
-      throw new Error(`Claude Code is installed but still signed out. Click ${SIGN_IN_LABEL} to try again.`);
+      throw new Error("Desk could not confirm your Claude sign-in. Click Try again to check the connection.");
     } catch (err) {
       appendGateLog(err.message);
       gateTitle.textContent = "Could not connect";
@@ -11992,6 +12182,7 @@ ${[job.title, job.company].filter(Boolean).join(" at ")} (no link was saved; ask
       gateAction.textContent = "Try again";
       claudeAutoStarted = false;
     } finally {
+      authWaiter = null;
       gateAction.disabled = false;
       gateCancel.hidden = true;
     }

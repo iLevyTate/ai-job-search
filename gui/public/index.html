@@ -30,14 +30,14 @@
       <p class="hint">Claude Code's sign-in takes a Claude plan (Pro, Max, Team, or Enterprise) or an Anthropic Console API key. Desk never sees your password, sign-in code, or token; it only asks Claude Code whether you are signed in.</p>
       <ol class="gate-steps" aria-label="What happens next">
         <li>Install Claude Code if it is missing</li>
-        <li>Click Sign in. A terminal window opens with Claude Code's sign-in; follow its steps there</li>
-        <li>When it says you are signed in, come back here. The conversation opens by itself</li>
+        <li>Click Sign in to Claude Code and follow the instructions in the window that opens</li>
+        <li>Return to Job Search Desk once Claude confirms you’re signed in</li>
       </ol>
       <pre id="gate-log" class="gate-log" hidden></pre>
       <div class="empty-actions">
         <button type="button" id="gate-action">Sign in to Claude Code</button>
         <button type="button" id="gate-cancel" class="ghost" hidden>Cancel</button>
-        <button type="button" id="gate-chrome" class="ghost">Add Claude in Chrome</button>
+        <button type="button" id="gate-chrome" class="ghost">Add Claude in Chrome (optional)</button>
       </div>
     </div>
   </div>
@@ -64,8 +64,8 @@
       <button type="button" data-action="scrape">
         <span class="n">02</span>
         <span>
-          <strong>Scrape</strong>
-          <em>Find openings</em>
+          <strong>Find jobs</strong>
+          <em>Choose roles and locations</em>
         </span>
       </button>
       <button type="button" data-action="rank">
@@ -168,6 +168,9 @@
     <footer class="composer">
       <div class="composer-meta">
         <p id="status" class="status" aria-live="polite">Ready</p>
+        <p id="search-outcome" role="status" hidden></p>
+        <button type="button" id="search-again" class="link" data-action="scrape" hidden>Search again</button>
+        <button type="button" id="search-results" class="link" hidden>View job results</button>
         <p class="hint">Enter to send · Shift+Enter for a new line · Ctrl+K for every step</p>
       </div>
       <form id="compose">
@@ -177,6 +180,37 @@
       </form>
     </footer>
   </main>
+
+  <dialog id="guided-search" class="sheet" aria-labelledby="guided-search-title">
+    <form id="guided-search-form">
+      <h2 id="guided-search-title">Find jobs</h2>
+      <div class="sheet-fields">
+        <label>
+          <span>1. Add your résumé</span>
+          <span class="field-hint" id="search-resume-help">Choose a PDF, Word (.docx), or text file up to 25 MB.</span>
+          <input id="search-resume" name="resume" type="file" accept=".pdf,.docx,.txt,.md,.tex" aria-describedby="search-resume-help">
+        </label>
+        <label id="saved-resume-field" hidden>
+          <span>Or use a saved résumé</span>
+          <select id="saved-resume-choice" name="savedResume"></select>
+        </label>
+        <label>
+          <span>2. What kind of job do you want?</span>
+          <input name="role" required maxlength="200" placeholder="Example: Project manager">
+        </label>
+        <label>
+          <span>3. Where should we look?</span>
+          <input name="location" required maxlength="200" placeholder="Example: Raleigh, NC or Remote in the US">
+        </label>
+      </div>
+      <p>Claude reads your résumé to assess fit. The search may take a few minutes. When it finishes, click View job results.</p>
+      <p id="guided-search-error" class="sheet-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="submit" value="run">Search for jobs</button>
+        <button type="button" class="ghost" id="guided-search-close">Close</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
     <form method="dialog" id="sheet-form" novalidate>

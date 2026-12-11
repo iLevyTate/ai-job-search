@@ -864,10 +864,16 @@ body.working .status::before {
 
 .composer-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
   align-items: baseline;
   margin-bottom: 0.5rem;
+}
+
+#search-outcome {
+  margin: 0;
+  color: var(--paper);
 }
 
 .hint {

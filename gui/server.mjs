@@ -46,6 +46,7 @@ import {
   resolveWorkspaceDir,
   resolveWorkspaceFile,
   saveDocument,
+  saveResume,
   setJobMark,
   systemOpener,
 } from "./desk-data.mjs";
@@ -84,6 +85,7 @@ let helper = null;
 // Sign-in happens in Claude Code's own window. The desk only polls
 // `claude auth status` until it reports signed in; this is that poll.
 let loginWatch = null;
+let loginLaunch = null;
 const LOGIN_POLL_MS = 2500;
 const LOGIN_WATCH_LIMIT_MS = 10 * 60 * 1000;
 // Why the installed app's session runtime is not running, if it failed to start.
@@ -443,6 +445,7 @@ function forceKill(target) {
 }
 
 function stopHelper() {
+  loginLaunch = null;
   stopLoginWatch();
   if (!helper) return;
   stopProcess(helper, !IS_WIN);
@@ -811,8 +814,12 @@ const TEXT_PREVIEW_TYPES = { ".tex": "text/plain", ".md": "text/plain", ".txt": 
 
 async function handleDeskDataRequest(req, res, url) {
   if (req.method === "GET" && url.pathname === "/jobs") {
-    const jobs = readJobs(workspace);
-    json(res, 200, { jobs, ...attachSample({ jobs }) });
+    try {
+      const jobs = readJobs(workspace, { strict: true });
+      json(res, 200, { jobs, ...attachSample({ jobs }) });
+    } catch {
+      json(res, 500, { error: "Desk couldn’t read the saved job list. Wait a moment, then try again." });
+    }
     return true;
   }
   if (req.method === "GET" && url.pathname === "/update/status") {
@@ -872,7 +879,11 @@ async function handleDeskDataRequest(req, res, url) {
       return true;
     }
     try {
-      const saved = saveDocument(workspace, { name: url.searchParams.get("name") || "", kind: url.searchParams.get("kind") || "cv", bytes });
+      const name = url.searchParams.get("name") || "";
+      const kind = url.searchParams.get("kind") || "cv";
+      const saved = kind === "resume"
+        ? await saveResume(workspace, { name, bytes })
+        : saveDocument(workspace, { name, kind, bytes });
       json(res, 200, { ok: true, ...saved, progress: readProgress(workspace) });
     } catch (err) {
       json(res, 400, { ok: false, error: err.message });
@@ -1334,17 +1345,27 @@ async function handleRequest(req, res) {
         json(res, 409, { ok: false, running: true, kind: "install" });
         return;
       }
-      if (loginWatch) {
+      if (loginWatch || loginLaunch) {
         // A reloaded page joins the sign-in already in progress.
         json(res, 202, { ok: true, running: true, opened: false });
         return;
       }
-      const opened = openClaudeLogin(workspace);
-      // Even when no terminal could be opened, keep watching: the person can
-      // run `claude auth login` in any terminal and the desk still notices.
+      const attempt = {};
+      loginLaunch = attempt;
+      let opened;
+      try {
+        opened = await openClaudeLogin(workspace);
+      } finally {
+        if (loginLaunch === attempt) loginLaunch = null;
+        else opened = { error: "Sign-in was cancelled." };
+      }
+      if (opened.error) {
+        json(res, 202, { ok: false, opened: false, error: opened.error });
+        return;
+      }
       startLoginWatch();
-      send("auth-log", { kind: "login", text: opened.error ? `${opened.error} Open a terminal yourself and run: claude auth login` : "Opened Claude Code's sign-in in a new window." });
-      json(res, 202, { ok: true, opened: !opened.error, error: opened.error || "" });
+      send("auth-log", { kind: "login", text: "Opened Claude Code's sign-in in a new window." });
+      json(res, 202, { ok: true, opened: true });
       return;
     }
 
@@ -1577,7 +1598,7 @@ export async function startDesk(options = {}) {
   boundPort = bound;
   process.env.JOB_SEARCH_DESK_REVIEW_URL = `http://${HOST}:${bound}/autofill`;
   let runtime = options.runtime || null;
-  if (!runtime && options.runtimeFactory) {
+  if (!demoMode && !runtime && options.runtimeFactory) {
     try {
       runtime = await options.runtimeFactory({ workspace });
       runtimeError = "";

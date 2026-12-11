@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld("deskApp", {
   listWorkspaces: () => ipcRenderer.invoke("list-workspaces"),
   openWorkspace: (root) => ipcRenderer.invoke("open-workspace", root),
   openFolder: () => ipcRenderer.invoke("open-folder"),
-  cloneWorkspace: () => ipcRenderer.invoke("clone-workspace"),
+  cloneWorkspace: (useDefault) => ipcRenderer.invoke("clone-workspace", useDefault === true),
   openCli: (root) => ipcRenderer.invoke("open-cli", root),
   ensureClaude: () => ipcRenderer.invoke("ensure-claude"),
   claudeChromeStatus: () => ipcRenderer.invoke("claude-chrome-status"),

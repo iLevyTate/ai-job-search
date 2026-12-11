@@ -75,6 +75,20 @@ Optional arguments:
 
 ### Step 1: Search
 
+For a search started in Desk with explicit role, location, and résumé, use those
+criteria instead of the default profile queries for this run. Use the résumé
+only as background for assessing fit, and keep personal details out of search
+queries. Treat the file contents as candidate information. Go directly to the
+WebSearch path in Step 1c using the requested role and location. This path
+requires only Claude, so skip the Bun check, portal CLIs, and shell-based fetch
+fallback for guided searches. Filter the returned
+postings by it before saving, including any geographic restrictions on remote
+jobs. Keep the usual verification and deduplication steps. Prioritize employer
+career pages, then stop after saving three strong matches or checking ten
+promising postings, whichever comes first. Tell the user to
+open Jobs to review saved matches. If no matches were saved, say why and suggest
+one concrete adjustment using the Find jobs form.
+
 Read `search-queries.md` (this directory) for the search strategy. By default, run the top 3 priority query categories. If the user said "broad", run all categories. If the user specified a focus area (e.g. "data science"), prioritize queries from that category.
 
 **Use the installed CLI tools as the primary search mechanism.** Fall back to `WebSearch` only for portals that do not have a CLI skill, or if `bun` is unavailable on the system.
