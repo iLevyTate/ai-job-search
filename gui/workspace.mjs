@@ -6,9 +6,10 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { cp, mkdtemp, rename, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { get as httpsGet } from "node:https";
+import { pipeline } from "node:stream/promises";
 import { commandLooksInstalled, isJobSearchWorkspace, resolveCommand, withClaudePath } from "./claude.mjs";
 import { TEMPLATE_REPO, templateArchiveRoot, templateArchiveUrl } from "./defaults.mjs";
 
@@ -33,6 +34,7 @@ export function resolveGit(env = process.env) {
   try {
     const found = execFileSync(IS_WIN ? "where" : "which", ["git"], {
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
       env: merged,
       cwd: homedir(),
       windowsHide: true,
@@ -55,16 +57,23 @@ export function resolveGit(env = process.env) {
 }
 
 function downloadFile(url, dest) {
+  const signal = AbortSignal.timeout(120_000);
   return new Promise((resolve, reject) => {
     const follow = (href, hops = 0) => {
       if (hops > 6) {
         reject(new Error("Download failed: too many redirects."));
         return;
       }
-      httpsGet(href, { headers: { "User-Agent": "JobSearchDesk" } }, (res) => {
+      httpsGet(href, { signal, headers: { "User-Agent": "JobSearchDesk" } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
-          follow(res.headers.location, hops + 1);
+          try {
+            const next = new URL(res.headers.location, href);
+            if (next.protocol !== "https:") throw new Error("Download redirected to an insecure address.");
+            follow(next, hops + 1);
+          } catch (error) {
+            reject(error);
+          }
           return;
         }
         if (res.statusCode !== 200) {
@@ -72,16 +81,7 @@ function downloadFile(url, dest) {
           reject(new Error(`Download failed (${res.statusCode}). Check your network and try again.`));
           return;
         }
-        const file = createWriteStream(dest);
-        res.pipe(file);
-        // pipe() does not forward source errors: a connection reset mid-body
-        // would otherwise be an uncaught exception that closes the whole app.
-        res.on("error", (err) => {
-          file.destroy();
-          reject(err);
-        });
-        file.on("finish", () => file.close((err) => (err ? reject(err) : resolve())));
-        file.on("error", reject);
+        pipeline(res, createWriteStream(dest), { signal }).then(resolve, reject);
       }).on("error", reject);
     };
     follow(url);
@@ -154,7 +154,7 @@ async function downloadTemplate(dest) {
 // shows this text to someone who has never opened a terminal.
 export function humanWorkspaceError(raw) {
   const text = String(raw || "");
-  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|Could not resolve host|unable to access|network|EAI_AGAIN/i.test(text)) {
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|aborted|Could not resolve host|unable to access|network|EAI_AGAIN/i.test(text)) {
     return "Desk could not reach the internet to download its files. Check your connection and try again.";
   }
   if (/EACCES|EPERM|Permission denied/i.test(text)) {
@@ -178,42 +178,43 @@ export async function createWorkspace(dest, env = process.env) {
     if (!entries || entries.length) {
       return { error: `${dest} already exists and was not created by Job Search Desk. Pick an empty place, or open the folder Desk made earlier.` };
     }
-    // The clone and the download both create the folder; remove the empty
-    // one so a rename onto it cannot fail on Windows.
-    try {
+  }
+
+  let staging;
+  try {
+    mkdirSync(dirname(dest), { recursive: true });
+    staging = await mkdtemp(join(dirname(dest), ".desk-download-"));
+    const clone = join(staging, "clone");
+    const archive = join(staging, "archive");
+    const cloned = await cloneWithGit(clone, env);
+    let prepared = clone;
+    if (!cloned.ok) {
+      const downloaded = await downloadTemplate(archive);
+      if (!downloaded.ok) return {
+        error: cloned.error === "git-missing"
+          ? downloaded.error
+          : humanWorkspaceError(`${cloned.error} ${downloaded.error || ""}`.trim()),
+      };
+      prepared = archive;
+    }
+    if (!isJobSearchWorkspace(prepared)) return { error: "The downloaded folder is incomplete. Try again." };
+    if (existsSync(dest)) {
+      if (isJobSearchWorkspace(dest)) return { ok: true };
+      // Remove an empty placeholder only. A concurrent download or a file
+      // someone added while Desk was fetching stays untouched.
       rmdirSync(dest);
-    } catch {
-      // Leave it; git clone copes with an empty target.
     }
-  }
-
-  const cloned = await cloneWithGit(dest, env);
-  if (cloned.ok) {
-    if (!isJobSearchWorkspace(dest)) {
-      return { error: "Clone finished but the folder looks incomplete." };
-    }
+    await rename(prepared, dest);
     return { ok: true };
-  }
-
-  await rm(dest, { recursive: true, force: true });
-  const downloaded = await downloadTemplate(dest);
-  if (downloaded.ok) {
-    if (!isJobSearchWorkspace(dest)) {
-      return { error: "Download finished but the folder looks incomplete." };
+  } catch (error) {
+    if (isJobSearchWorkspace(dest)) return { ok: true };
+    if (error.code === "ENOTEMPTY" || error.code === "EEXIST") {
+      return { error: "The destination contains files. Open that folder or choose an empty location." };
     }
-    return { ok: true };
+    return { error: humanWorkspaceError(error.message) };
+  } finally {
+    if (staging) await rm(staging, { recursive: true, force: true }).catch(() => {});
   }
-
-  if (cloned.error === "git-missing") {
-    return {
-      error:
-        downloaded.error ||
-        "Could not create a workspace. Connect to the internet and try again, or install Git and retry.",
-    };
-  }
-  return {
-    error: humanWorkspaceError(`${cloned.error} ${downloaded.error || ""}`.trim()),
-  };
 }
 
 const COMMON_WORKSPACE_NAMES = ["ai-job-search"];

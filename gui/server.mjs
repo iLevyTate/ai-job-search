@@ -1441,7 +1441,10 @@ async function handleRequest(req, res) {
 
     if (req.method === "POST" && url.pathname === "/reset") {
       clearDemoReplay();
-      if (demoMode) turnGen += 1;
+      if (demoMode) {
+        turnGen += 1;
+        busy = false;
+      }
       if (deskRuntime && !child) {
         // Same fallback as /stop: clear the runtime conversation, otherwise
         // the reconnecting page replays the "cleared" conversation.

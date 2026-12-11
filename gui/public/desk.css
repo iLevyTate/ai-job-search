@@ -60,6 +60,7 @@ html, body {
 }
 
 html { color-scheme: dark; }
+html.larger-text { font-size: 125%; }
 
 body {
   position: relative;
@@ -72,7 +73,7 @@ body {
   background: var(--night);
   color: var(--paper);
   font-family: var(--sans);
-  font-size: 15.5px;
+  font-size: 1rem;
   font-optical-sizing: auto;
   letter-spacing: -0.011em;
   isolation: isolate;
@@ -871,6 +872,15 @@ body.working .status::before {
   margin: 0;
   color: var(--paper);
 }
+.search-next {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--brass);
+  background: var(--brass-soft);
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
+}
 
 .hint {
   margin: 0;
@@ -949,8 +959,13 @@ body.working .status::before {
 .sheet input:focus, .sheet textarea:focus, .sheet select:focus, .gate-card input:focus {
   border-color: rgba(208, 138, 58, 0.7);
 }
-.sheet-fields label > span { color: var(--paper); font-size: 0.9rem; }
-.sheet .field-hint { color: var(--fade); font-size: 0.78rem; line-height: 1.5; }
+.sheet-fields label > span { color: var(--paper); font-size: 1rem; }
+.sheet .field-hint { color: var(--fade); font-size: 0.9rem; line-height: 1.5; }
+#guided-search input, #guided-search select, #guided-search .sheet-actions button {
+  min-height: 2.75rem;
+}
+#guided-search [aria-invalid="true"] { border-color: var(--danger-soft); }
+#search-resume::file-selector-button { font: inherit; padding: 0.35rem 0.55rem; margin-right: 0.5rem; }
 .sheet-guide[hidden] { display: none; }
 .sheet-guide { margin: 0.9rem 0 0.2rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 .sheet-note { margin: 0 0 0.35rem; }
@@ -1005,30 +1020,20 @@ body.working .status::before {
   font-size: 1.05rem;
 }
 
-.gate-steps {
-  margin: 1.05rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fade);
-  font-size: 0.88rem;
-  counter-reset: step;
+.sign-in-help { margin-top: 1rem; }
+.sign-in-help summary { cursor: pointer; padding-block: 0.55rem; }
+.sign-in-help p { color: var(--fade); line-height: 1.5; }
+.text-size {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--well);
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
 }
-
-.gate-steps li {
-  display: grid;
-  grid-template-columns: 1.4rem 1fr;
-  gap: 0.4rem;
-  padding: 0.3rem 0;
-}
-
-.gate-steps li::before {
-  content: counter(step);
-  counter-increment: step;
-  color: var(--brass);
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  padding-top: 0.18rem;
-}
+.text-size[aria-pressed="true"] { border-color: var(--brass); }
+.gate-card > .text-size, .first-run-shell > .text-size { margin-top: 0.8rem; }
 
 .gate-log {
   max-height: 8rem;

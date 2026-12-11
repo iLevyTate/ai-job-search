@@ -164,10 +164,11 @@ export function readJobs(workspace, { strict = false } = {}) {
     const title = String(entry.title || "").trim();
     const company = String(entry.company || "").trim();
     const application = applied.get(`${normalizeKey(company)}|${normalizeKey(title)}`) || null;
+    const applicationStatus = normalizeKey(application?.status);
     const mark = marks[key]?.mark || null;
     const scraperStatus = String(entry.status || "new");
     let bucket = "new";
-    if (application) bucket = "applied";
+    if (application && applicationStatus !== "drafted") bucket = "applied";
     else if (mark === "ignored" || scraperStatus === "expired" || scraperStatus === "skipped") bucket = "ignored";
     else if (mark === "interested") bucket = "interested";
     jobs.push({
@@ -188,7 +189,7 @@ export function readJobs(workspace, { strict = false } = {}) {
       portal: entry.portal || entry.source || "",
       mark,
       bucket,
-      applicationStatus: application?.status || "",
+      applicationStatus,
     });
   }
   jobs.sort((left, right) => {

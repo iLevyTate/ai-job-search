@@ -41,8 +41,9 @@ test.describe("Job Search Desk", () => {
       await app.evaluate(({ app }, path) => app.setPath("documents", path), documents);
       let signedIn = false;
       let loginAttempts = 0;
+      let healthChecks = 0;
       await window.route("**/auth/status", (route) => route.fulfill({
-        json: { installed: true, loggedIn: signedIn },
+        json: { installed: ++healthChecks > 1, loggedIn: signedIn },
       }));
       await window.addInitScript(() => {
         const NativeEventSource = globalThis.EventSource;
@@ -92,17 +93,32 @@ test.describe("Job Search Desk", () => {
       });
 
       await window.getByRole("button", { name: /Start a new job search/ }).click();
-      await window.getByRole("button", { name: "Sign in to Claude Code" }).click();
+      const signIn = window.getByRole("button", { name: "Sign in to Claude Code" });
+      await expect(signIn).toBeEnabled();
+      expect(loginAttempts).toBe(0);
+      await signIn.click();
       await expect(window.locator("#gate")).toContainText("couldn’t open");
       await window.getByRole("button", { name: "Try again" }).click();
       await expect(window.locator("#gate")).toBeHidden();
+      const largerText = window.getByRole("button", { name: "Larger text" });
+      await largerText.click();
+      await expect(largerText).toHaveAttribute("aria-pressed", "true");
+      await expect(window.locator("html")).toHaveCSS("font-size", "20px");
       await window.getByRole("button", { name: "Find jobs", exact: true }).click();
 
       const form = window.getByRole("dialog", { name: "Find jobs" });
       await expect(form).toBeVisible();
       const resume = form.locator('input[type="file"]');
       const submit = form.getByRole("button", { name: "Search for jobs" });
+      const viewport = window.viewportSize();
+      await window.setViewportSize({ width: 800, height: 640 });
+      await submit.scrollIntoViewIfNeeded();
+      await expect(submit).toBeInViewport();
+      await window.setViewportSize(viewport || { width: 1280, height: 860 });
       await expect(resume).toHaveAttribute("required", "");
+      await submit.click();
+      await expect(form.getByRole("alert")).toContainText("Add a résumé");
+      await expect(resume).toBeFocused();
       await form.getByLabel("What kind of job do you want?").fill("Staff Machine Learning Engineer");
       await form.getByLabel("Where should we look?").fill("Remote in the US");
       await resume.setInputFiles({ name: "wrong.zip", mimeType: "application/zip", buffer: Buffer.from("wrong file") });
@@ -144,12 +160,29 @@ test.describe("Job Search Desk", () => {
       await expect(window.locator("#search-outcome")).toContainText("Search stopped");
       await expect(window.getByRole("button", { name: "View job results" })).toBeHidden();
 
+      await window.getByRole("button", { name: "Search again" }).click();
+      await submit.click();
+      await expect(form).toBeHidden();
+      window.once("dialog", (dialog) => dialog.accept());
+      await window.getByRole("button", { name: "New chat" }).click();
+      await expect(window.locator("#search-outcome")).toBeHidden();
+      await expect(window.locator("#status")).toHaveText("Ready");
+      await window.locator('.steps [data-action="scrape"]').click();
+      await submit.click();
+      await expect(form).toBeHidden();
+      await expect(window.locator("#search-outcome")).toContainText("No new matches");
+
       await window.getByRole("tab", { name: "Files", exact: true }).click();
       await expect(window.getByRole("heading", { name: "No generated files yet" })).toBeVisible();
       await window.getByRole("button", { name: "Browse jobs" }).click();
       await expect(window.getByRole("tab", { name: "Jobs", exact: true })).toBeFocused();
       await window.getByRole("tab", { name: "Applications", exact: true }).click();
       await expect(window.locator("#panel-applications").getByRole("button", { name: "Résumé" }).first()).toBeVisible();
+      await window.reload();
+      await expect(largerText).toHaveAttribute("aria-pressed", "true");
+      await window.locator('.steps [data-action="scrape"]').click();
+      await expect(form.getByLabel("What kind of job do you want?")).toHaveValue("Staff Machine Learning Engineer");
+      await expect(form.getByLabel("Where should we look?")).toHaveValue("Remote in the US");
     } finally {
       await app.close();
     }

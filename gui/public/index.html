@@ -21,25 +21,24 @@
   <div class="workline" aria-hidden="true"></div>
 
   <div id="gate" class="gate" hidden inert aria-hidden="true">
-    <div class="gate-card" role="dialog" aria-labelledby="gate-title" tabindex="-1">
+    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-copy" tabindex="-1">
       <img class="mark" src="/mark.svg" alt="" width="38" height="38">
       <p class="brand">Desk</p>
       <p class="brand-sub">Claude Code</p>
       <h2 id="gate-title">Sign in to Claude Code</h2>
-      <p id="gate-copy">Desk works through Claude Code, Anthropic's own program, signed in to your own Claude account. Desk installs Claude Code if it is missing. The sign-in itself happens in a Claude Code window, not here.</p>
-      <p class="hint">Claude Code's sign-in takes a Claude plan (Pro, Max, Team, or Enterprise) or an Anthropic Console API key. Desk never sees your password, sign-in code, or token; it only asks Claude Code whether you are signed in.</p>
-      <ol class="gate-steps" aria-label="What happens next">
-        <li>Install Claude Code if it is missing</li>
-        <li>Click Sign in to Claude Code and follow the instructions in the window that opens</li>
-        <li>Return to Job Search Desk once Claude confirms you’re signed in</li>
-      </ol>
+      <p id="gate-copy">Use your Claude account to connect Desk. Follow the instructions in the sign-in window, then return here.</p>
       <pre id="gate-log" class="gate-log" hidden></pre>
       <div class="empty-actions">
         <button type="button" id="gate-action">Sign in to Claude Code</button>
         <button type="button" id="gate-check" class="ghost" hidden>Check sign-in</button>
         <button type="button" id="gate-cancel" class="ghost" hidden>Cancel</button>
-        <button type="button" id="gate-chrome" class="ghost">Add Claude in Chrome (optional)</button>
       </div>
+      <details class="sign-in-help">
+        <summary>Sign-in help</summary>
+        <p>Use a Claude plan with Claude Code access or an Anthropic Console account. Enter your details in Claude’s own sign-in window.</p>
+        <button type="button" id="gate-chrome" class="ghost">Add Claude in Chrome (optional)</button>
+      </details>
+      <button type="button" class="text-size" data-text-size aria-pressed="false">Larger text</button>
     </div>
   </div>
 
@@ -108,6 +107,7 @@
         </div>
       </div>
       <div class="bar-actions">
+        <button type="button" class="ghost text-size" data-text-size aria-pressed="false">Larger text</button>
         <time id="clock" class="clock" datetime=""></time>
         <button type="button" id="update-btn" class="ghost" hidden>Update ready</button>
         <button type="button" id="open-cli" class="ghost" title="For people who prefer typing commands. Everything here works without it.">Open in Terminal</button>
@@ -138,9 +138,8 @@
       <div class="composer-meta">
         <p id="status" class="status" aria-live="polite">Ready</p>
         <p id="search-outcome" role="status" hidden></p>
-        <button type="button" id="search-again" class="link" data-action="scrape" hidden>Search again</button>
-        <button type="button" id="search-results" class="link" hidden>View job results</button>
-        <p class="hint">Enter to send · Shift+Enter for a new line · Ctrl+K for every step</p>
+        <button type="button" id="search-again" class="ghost search-next" data-action="scrape" hidden>Search again</button>
+        <button type="button" id="search-results" class="search-next" hidden>View job results</button>
       </div>
       <form id="compose">
         <label class="sr-only" for="prompt">Message</label>
@@ -151,32 +150,32 @@
   </main>
 
   <dialog id="guided-search" class="sheet" aria-labelledby="guided-search-title">
-    <form id="guided-search-form">
+    <form id="guided-search-form" novalidate>
       <h2 id="guided-search-title">Find jobs</h2>
       <div class="sheet-fields">
         <label>
           <span>1. Add your résumé</span>
           <span class="field-hint" id="search-resume-help">Choose a PDF, Word (.docx), or text file up to 25 MB.</span>
-          <input id="search-resume" name="resume" type="file" accept=".pdf,.docx,.txt,.md,.tex" aria-describedby="search-resume-help">
+          <input id="search-resume" name="resume" type="file" accept=".pdf,.docx,.txt,.md,.tex" aria-describedby="search-resume-help" aria-errormessage="guided-search-error">
         </label>
         <label id="saved-resume-field" hidden>
           <span>Or use a saved résumé</span>
-          <select id="saved-resume-choice" name="savedResume"></select>
+          <select id="saved-resume-choice" name="savedResume" aria-errormessage="guided-search-error"></select>
         </label>
         <label>
           <span>2. What kind of job do you want?</span>
-          <input name="role" required maxlength="200" placeholder="Example: Project manager">
+          <input name="role" required maxlength="200" placeholder="Example: Project manager" aria-errormessage="guided-search-error">
         </label>
         <label>
           <span>3. Where should we look?</span>
-          <input name="location" required maxlength="200" placeholder="Example: Raleigh, NC or Remote in the US">
+          <input name="location" required maxlength="200" placeholder="Example: Raleigh, NC or Remote in the US" aria-errormessage="guided-search-error">
         </label>
       </div>
-      <p>Claude reads your résumé to assess fit. The search may take a few minutes. When it finishes, click View job results.</p>
+      <p>Claude uses your account to read your résumé and assess fit. The search may take a few minutes. When it finishes, click View job results.</p>
       <p id="guided-search-error" class="sheet-error" role="alert" hidden></p>
       <div class="sheet-actions">
         <button type="submit" value="run">Search for jobs</button>
-        <button type="button" class="ghost" id="guided-search-close">Close</button>
+        <button type="button" class="ghost" id="guided-search-close">Cancel</button>
       </div>
     </form>
   </dialog>
@@ -241,6 +240,7 @@
   </dialog>
 
   <script src="/vendor/marked.min.js"></script>
+  <script src="/text-size.js"></script>
   <script src="/vendor/purify.min.js"></script>
   <script src="/dist/desk.js"></script>
 </body>

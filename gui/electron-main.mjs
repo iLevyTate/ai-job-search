@@ -33,6 +33,14 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
+// A shortcut or installer can close its logging pipes while Desk continues
+// running. Failed writes to those pipes must not become a desktop error.
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on("error", (error) => {
+    if (error.code !== "EPIPE") throw error;
+  });
+}
+
 app.setName("Job Search Desk");
 app.setAppUserModelId("com.ai-job-search.desk");
 

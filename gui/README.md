@@ -23,7 +23,7 @@ A second click of the shortcut focuses the window that is already running. It do
 
 macOS Gatekeeper: the release is unsigned. In Finder, right-click the app → **Open**.
 
-After signing in, click **Find jobs**. Choose a résumé, enter a job title or type of work, and enter a city, region, or remote preference. Click **Search for jobs**, then **View job results** when the search finishes. You can run **Setup** later to build a reusable profile for other commands.
+After signing in, click **Find jobs**. Choose a résumé, enter a job title or type of work, and enter a city, region, or remote preference. Click **Search for jobs**, then **View job results** when matches are ready. Desk fills in your last role and location when you return to the same workspace. Use **Larger text** on the welcome screen, sign-in screen, or in the app header if you prefer a bigger display. You can run **Setup** later to build a reusable profile for other commands.
 
 ## Start from a clone
 

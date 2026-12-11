@@ -96,12 +96,15 @@ export function renderJobs(container, { jobs = [], filter = "open", query = "", 
     const notes = job.strengths.length || job.gaps.length
       ? `<details class="job-notes"><summary>Why this score</summary>${job.strengths.length ? `<p><strong>For you:</strong> ${job.strengths.map(escapeHtml).join(" · ")}</p>` : ""}${job.gaps.length ? `<p><strong>Gaps:</strong> ${job.gaps.map(escapeHtml).join(" · ")}</p>` : ""}</details>`
       : "";
-    const applied = job.bucket === "applied" ? `<span class="pill pill-applied">Applied${job.applicationStatus ? ` · ${escapeHtml(job.applicationStatus)}` : ""}</span>` : "";
+    const draft = job.applicationStatus === "drafted";
+    const applied = job.bucket === "applied"
+      ? `<span class="pill pill-applied">${escapeHtml(statusLabel(job.applicationStatus || "applied"))}</span>`
+      : draft ? '<span class="pill">Draft ready</span>' : "";
     const closed = job.scraperStatus === "expired" || job.scraperStatus === "skipped";
     const actions = job.bucket === "applied" || closed
       ? ""
       : `<div class="row-actions">
-          <button type="button" data-job-action="apply">Draft application</button>
+          ${draft ? '<button type="button" data-view-applications>See applications</button>' : '<button type="button" data-job-action="apply">Draft application</button>'}
           ${job.url ? `<button type="button" class="ghost" data-job-action="autofill">Autofill</button>` : ""}
           ${job.bucket === "interested" ? `<button type="button" class="ghost" data-job-action="unmark">Not interested after all</button>` : job.bucket === "ignored" ? `<button type="button" class="ghost" data-job-action="unmark">Bring back</button>` : `<button type="button" class="ghost" data-job-action="interested">Interested</button><button type="button" class="ghost" data-job-action="ignore">Ignore</button>`}
         </div>`;

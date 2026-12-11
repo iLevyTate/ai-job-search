@@ -65,6 +65,11 @@ test("jobs merge the scraper store, the tracker, and the person's own marks", ()
   assert.equal(apps[0].cvFile, "cv/main_acme.pdf");
   assert.equal(apps[0].coverLetterFile, "");
   assert.equal(apps[0].open, true);
+
+  writeFileSync(join(root, "job_search_tracker.csv"), "date,company,role,status\n2026-09-02,Acme,Staff Engineer,Drafted\n");
+  const draft = readJobs(root).find((job) => job.company === "Acme");
+  assert.equal(draft.applicationStatus, "drafted");
+  assert.equal(draft.bucket, "new");
 });
 
 test("progress reads the placeholder profile, documents, jobs, and applications", () => {
