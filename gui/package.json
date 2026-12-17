@@ -30,7 +30,8 @@
     "electron": "^45.8.0",
     "electron-builder": "^26.18.1",
     "esbuild": "0.28.2",
-    "happy-dom": "21.0.4"
+    "happy-dom": "21.0.4",
+    "rimraf": "file:./scripts/temp-rm"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.351",
@@ -54,6 +55,11 @@
       }
     },
     "minimatch@>=7.0.0 <11.0.7": "^11.0.9",
-    "semver@>=7.0.0 <7.8.6": "^7.8.6"
+    "semver@>=7.0.0 <7.8.6": "^7.8.6",
+    "@electron/asar": "^4.3.4",
+    "@electron/universal": "^3.0.6",
+    "temp@0.9.4": {
+      "rimraf": "$rimraf"
+    }
   }
 }

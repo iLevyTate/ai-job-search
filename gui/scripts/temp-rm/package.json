@@ -1,0 +1,6 @@
+{
+  "name": "desk-temp-rm",
+  "private": true,
+  "version": "1.0.0",
+  "main": "index.cjs"
+}
