@@ -109,9 +109,9 @@ jobs:
       # --publish never skips latest.yml. Write it from the artifact so
       # electron-updater can find the next build. cwd is already gui/.
       - run: node scripts/write-updater-yml.mjs
-      - name: Check the updater channel file was written
-        shell: bash
-        run: ls release/latest*.yml
+      - name: Verify installer, updater checksum and first launch
+        timeout-minutes: 8
+        run: node tests/packaged/verify-installers.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desk-${{ matrix.label }}
