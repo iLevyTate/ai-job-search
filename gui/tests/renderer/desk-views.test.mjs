@@ -78,7 +78,7 @@ test("tracker cells are escaped even when they start with markup", () => {
   ] });
   assert.equal(root.querySelector("img"), null);
   assert.match(root.querySelector(".job-meta").textContent, /<strong>x<\/strong>/);
-  assert.match(root.querySelector(".job-meta strong").textContent, /deadline 2026-09-30/);
+  assert.match(root.querySelector(".job-meta strong").textContent, /Deadline 2026-09-30/);
 });
 
 test("the checklist points at the next step and warns about missing tools", () => {

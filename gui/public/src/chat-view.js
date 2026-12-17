@@ -32,6 +32,24 @@ export function primaryCommands(commands) {
 // posting" pair that /apply and /import take.
 
 const PASTE_FIELD = "paste";
+const GUIDED_SEARCH_PREFIX = "/scrape\n\nRun a guided search using these preferences for this search only:\n";
+
+export function guidedSearchPrompt(criteria) {
+  return `${GUIDED_SEARCH_PREFIX}${JSON.stringify(criteria)}\nUse the role and location above in place of the default search queries. Use the WebSearch fallback directly and use WebFetch to verify postings. Skip setup, shell commands, and portal CLIs. Read the résumé only as background for fit and keep its personal information out of search queries. Prioritize employer career pages. Verify each posting and its location or remote eligibility before saving it through the job scraper workflow with the file tools. Stop after saving three strong matches, or after checking up to ten promising postings, whichever comes first. Briefly summarize the outcome and direct me to Jobs, or explain what to change if there were no matches.`;
+}
+
+function guidedSearchSummary(text) {
+  if (!text.startsWith(GUIDED_SEARCH_PREFIX)) return "";
+  try {
+    const { role, location } = JSON.parse(text.slice(GUIDED_SEARCH_PREFIX.length).split("\n", 1)[0]);
+    if (typeof role === "string" && typeof location === "string") {
+      return `Find ${role} jobs in ${location}`;
+    }
+  } catch {
+    // Display incomplete or manually edited commands as entered.
+  }
+  return "";
+}
 
 function hasKind(command, kind) {
   return (command.arguments || []).some((argument) => argument.kind === kind);
@@ -455,6 +473,10 @@ function bodyHtml(card, { markdown } = {}) {
     return `<p class="tool done">Saved ${escapeHtml(card.payload.relativePath || "a file")}</p>`;
   }
   const text = card.payload.text || card.payload.reason || "";
+  if (card.type === "user.message") {
+    const summary = guidedSearchSummary(text);
+    if (summary) return `<p>${escapeHtml(summary)}</p>`;
+  }
   if (card.type === "turn.failed" && isExpiredAuthError(text)) {
     return `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>
       <p class="hint">Your Claude login expired. Sign in again in this window, then retry the step.</p>
@@ -585,12 +607,38 @@ export function renderPaletteList(container, commands) {
 }
 
 export function renderSidebar(container, commands) {
+  const document = container.ownerDocument;
+  const primary = primaryCommands(commands);
+  const featured = ["scrape", "apply", "interview"];
+  const details = document.createElement("details");
+  details.className = "secondary-steps";
+  const summary = document.createElement("summary");
+  summary.textContent = "More job search tasks";
+  details.append(summary);
   container.replaceChildren();
-  primaryCommands(commands).forEach((command, index) => {
-    const button = container.ownerDocument.createElement("button");
+  const ordered = [
+    ...featured.map((id) => primary.find((command) => command.id === id)).filter(Boolean),
+    ...primary.filter((command) => !featured.includes(command.id)),
+  ];
+  for (const command of ordered) {
+    const button = document.createElement("button");
     button.type = "button";
     button.dataset.action = command.id;
-    button.innerHTML = `<span class="n">${String(index + 1).padStart(2, "0")}</span><span><strong>${escapeHtml(command.title)}</strong><em>${escapeHtml(command.description || command.invocation)}</em></span>`;
-    container.append(button);
-  });
+    const [title, description] = SIDEBAR_LABELS[command.id] || [command.title, command.description];
+    button.innerHTML = `<span><strong>${escapeHtml(title)}</strong>${description ? `<em>${escapeHtml(description)}</em>` : ""}</span>`;
+    button.classList.toggle("primary-step", command.id === "scrape");
+    (featured.includes(command.id) ? container : details).append(button);
+  }
+  if (details.querySelector("button")) container.append(details);
 }
+
+const SIDEBAR_LABELS = {
+  scrape: ["Find jobs", "Résumé, job title, and location"],
+  apply: ["Draft an application", "Résumé and cover letter"],
+  interview: ["Prepare for an interview", "Practice questions and research"],
+  setup: ["Set up your profile", "Save your experience and preferences"],
+  rank: ["Rank saved jobs", "Compare how well they fit"],
+  autofill: ["Fill an application form", "Review it before you submit"],
+  outcome: ["Record an update", "Track what happened after applying"],
+  "gmail-sync": ["Check email", "Replies from employers"],
+};

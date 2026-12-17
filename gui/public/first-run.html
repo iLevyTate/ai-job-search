@@ -18,36 +18,36 @@
     <img class="mark" src="mark.svg" alt="" width="38" height="38">
     <p class="brand">Desk</p>
     <p class="brand-sub">US job search</p>
-    <h2>Where should your job search live?</h2>
-    <p class="lede">Desk keeps everything it finds and writes (job lists, CVs, cover letters) in one folder on this computer. Nothing leaves your machine.</p>
-    <p id="browse-hint" class="hint">First time here? Choose Start a new job search. If you already have a Job Search Desk folder from before, open it.</p>
-    <p id="smartscreen-hint" class="hint" hidden>If Windows said it protected your PC, click More info, then Run anyway. That warning is a missing signature, not a virus scan.</p>
+    <h2>Start your job search</h2>
+    <p class="lede">Set up your folder and connect Claude. Then you can add a résumé and tell Desk what jobs to find.</p>
+    <p id="browse-hint" class="hint" hidden></p>
     <div id="found-list" class="found-list" hidden></div>
     <div class="choice-grid">
-      <button type="button" id="clone-folder" class="choice">
-        <span class="n">01</span>
+      <button type="button" id="clone-folder" class="choice first-run-primary">
         <strong>Start a new job search</strong>
-        <em>Creates a job-search folder on this computer and downloads the files Desk needs. Needs an internet connection.</em>
+        <em>Creates your folder in Documents</em>
       </button>
       <button type="button" id="open-folder" class="choice">
-        <span class="n">02</span>
-        <strong>Open a folder from before</strong>
+        <strong>Open an existing job search</strong>
         <em id="open-folder-hint">A job-search folder you set up earlier</em>
       </button>
-      <button type="button" id="open-cli" class="choice wide">
-        <span class="n">03</span>
-        <strong>Open in a terminal instead</strong>
-        <em>For people who prefer typing commands. Everything Desk does also works there.</em>
-      </button>
     </div>
+    <p id="first-run-status" class="status first-run-status" role="status"></p>
     <p id="claude-prep" class="hint">Getting Claude Code ready…</p>
-    <p id="chrome-prep" class="hint">Checking Claude in Chrome…</p>
-    <div id="chrome-actions" class="empty-actions" hidden>
-      <button type="button" id="add-chrome">Add Claude in Chrome</button>
-    </div>
-    <p id="first-run-status" class="status first-run-status">Pick a folder to continue.</p>
-    <p class="seal">Local only · your files stay on this computer</p>
+    <details class="first-run-options">
+      <summary>More setup options</summary>
+      <div class="empty-actions">
+        <button type="button" id="choose-folder" class="ghost">Choose where to create the folder</button>
+        <button type="button" id="open-cli" class="ghost">Open in a terminal</button>
+      </div>
+      <p id="chrome-prep" class="hint">Checking Claude in Chrome…</p>
+      <div id="chrome-actions" class="empty-actions" hidden>
+        <button type="button" id="add-chrome">Add Claude in Chrome</button>
+      </div>
+    </details>
+    <button type="button" class="text-size" data-text-size aria-pressed="false">Larger text</button>
   </main>
+  <script src="text-size.js"></script>
   <script>
     const status = document.getElementById("first-run-status");
     const hint = document.getElementById("browse-hint");
@@ -55,6 +55,7 @@
     const openBtn = document.getElementById("open-folder");
     const openHint = document.getElementById("open-folder-hint");
     const cloneBtn = document.getElementById("clone-folder");
+    const chooseBtn = document.getElementById("choose-folder");
     const cliBtn = document.getElementById("open-cli");
 
     function api() {
@@ -88,14 +89,16 @@
           ? "Pick the job-search folder you set up earlier."
           : kind === "cli"
             ? "Pick the job-search folder to open in a terminal. Desk uses the same files."
-            : "Choose where to put your job-search folder, then wait while it downloads.";
+            : kind === "clone"
+              ? "Getting your job-search folder ready. This can take a minute."
+              : "Choose where to put your job-search folder, then wait while it downloads.";
       try {
         const result =
           kind === "open"
             ? await desk.openFolder()
             : kind === "cli"
               ? await desk.openCli()
-              : await desk.cloneWorkspace();
+              : await desk.cloneWorkspace(kind === "clone");
         if (result?.error) status.textContent = result.error;
         else if (kind === "cli" && result?.ok) {
           status.textContent = `A terminal opened in ${result.root}. Desk is opening the same folder.`;
@@ -110,6 +113,7 @@
     function setBusy(next) {
       openBtn.disabled = next;
       cloneBtn.disabled = next;
+      chooseBtn.disabled = next;
       cliBtn.disabled = next;
       foundList.querySelectorAll("button").forEach((button) => {
         button.disabled = next;
@@ -139,6 +143,7 @@
 
     openBtn.addEventListener("click", () => run("open"));
     cloneBtn.addEventListener("click", () => run("clone"));
+    chooseBtn.addEventListener("click", () => run("choose"));
     cliBtn.addEventListener("click", () => run("cli"));
 
     async function showFound() {
@@ -146,7 +151,10 @@
       if (!desk?.listWorkspaces) return;
       try {
         const info = await desk.listWorkspaces();
-        if (info?.hint) hint.textContent = info.hint;
+        if (info?.hint && info?.found?.length) {
+          hint.textContent = info.hint;
+          hint.hidden = false;
+        }
         if (info?.openHint) openHint.textContent = info.openHint;
         if (!info?.found?.length) return;
         foundList.hidden = false;
@@ -202,7 +210,7 @@
         actions.hidden = true;
         return;
       }
-      prep.textContent = "Add Claude in Chrome so Claude can open job boards in your browser. Chrome only installs it from the official store; Desk cannot pack it into the installer.";
+      prep.textContent = "You can add Claude in Chrome later if you want help using job sites in your browser.";
       actions.hidden = false;
     }
 
@@ -271,11 +279,6 @@
           window.clearInterval(poll);
         }
       }, 2000);
-    }
-
-    if (/Windows/i.test(navigator.userAgent)) {
-      const warn = document.getElementById("smartscreen-hint");
-      if (warn) warn.hidden = false;
     }
 
     showFound();

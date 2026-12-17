@@ -27,11 +27,13 @@ test("artifacts group by turn and render empty, loading, and error states", () =
   ]);
   const root = document().createElement("section");
   renderArtifactView(root, createArtifactViewState({ status: "empty" }));
-  assert.equal(root.querySelector("[data-state='empty'] h2").textContent, "No files yet.");
+  assert.equal(root.querySelector("[data-state='empty'] h2").textContent, "No generated files yet");
   renderArtifactView(root, createArtifactViewState({ status: "loading" }));
   assert.equal(root.querySelector("[data-state='loading']").textContent.includes("Loading"), true);
   renderArtifactView(root, createArtifactViewState({ status: "error", error: "Nope" }));
-  assert.equal(root.querySelector("[data-state='error'] p:last-child").textContent, "Nope");
+  assert.equal(root.querySelector("[data-state='error'] p").textContent, "Nope");
+  renderArtifactView(root, createArtifactViewState({ artifacts }));
+  assert.equal(root.querySelector("[data-artifact-id='a1']").tabIndex, 0);
 });
 
 test("preview selection uses sandbox for HTML and never injects HTML into the desk document", () => {

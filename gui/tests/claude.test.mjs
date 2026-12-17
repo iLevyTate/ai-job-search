@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +29,14 @@ import {
   windowsShimTarget,
   withClaudePath,
 } from "../claude.mjs";
+
+test("Windows command lookup does not forward errors to the launcher's stderr", { skip: process.platform !== "win32" }, () => {
+  const module = JSON.stringify(new URL("../claude.mjs", import.meta.url).href);
+  const probe = `import { resolveCommand } from ${module}; resolveCommand("desk-test-missing-command-7f9f");`;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", probe], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+});
 
 test("parseAuthStatus reads a claude.ai subscription", () => {
   const status = parseAuthStatus({
