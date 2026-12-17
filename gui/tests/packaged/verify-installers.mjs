@@ -29,7 +29,14 @@ const sha512 = hash.digest("base64");
 assert.equal(metadata.version, pkg.version);
 assert.equal(metadata.path, artifact);
 assert.equal(metadata.sha512, sha512);
-assert.deepEqual(metadata.files, [{ url: artifact, sha512, size: statSync(file).size }]);
+const expected = { url: artifact, sha512, size: statSync(file).size };
+if (process.platform === "linux") {
+  const footer = [];
+  for await (const chunk of createReadStream(file, { start: expected.size - 4 })) footer.push(chunk);
+  expected.blockMapSize = Buffer.concat(footer).readUInt32BE();
+  assert.ok(expected.blockMapSize > 0 && expected.blockMapSize < expected.size - 4);
+}
+assert.deepEqual(metadata.files, [expected]);
 console.log("Verified updater metadata and checksum for", artifact);
 
 const run = (cmd, args) => execFileSync(cmd, args, {
@@ -67,6 +74,12 @@ if (process.platform === "win32") {
   archive = join(temp, "squashfs-root", "resources", "app.asar");
 }
 
+if (process.platform !== "darwin") {
+  const feed = parse(readFileSync(join(archive, "..", "app-update.yml"), "utf8"));
+  assert.equal(feed.provider, "github");
+  assert.equal(feed.owner, "iLevyTate");
+  assert.equal(feed.repo, "ai-job-search");
+}
 const installed = JSON.parse(extractFile(archive, "package.json").toString());
 assert.equal(installed.version, pkg.version);
 assert.equal(installed.name, pkg.name);

@@ -4,9 +4,10 @@
  * those from the GitHub Release, so write them from the built artifacts.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateRawSync } from "node:zlib";
 
 const INSTALLER = /\.(exe|zip|dmg|AppImage)$/;
 
@@ -21,13 +22,27 @@ export function pickUpdaterArtifact(names) {
   return null;
 }
 
-export function renderUpdaterYml({ version, fileName, sha512, size, releaseDate }) {
+// AppImage differential downloads use this compressed length to locate the
+// embedded block map. Its trailing four-byte size is not part of the map.
+function appImageBlockMapSize(bytes) {
+  const end = bytes.length - 4;
+  const size = end > 0 ? bytes.readUInt32BE(end) : 0;
+  if (!size || size >= end) throw new Error("Invalid AppImage block map size");
+  const map = JSON.parse(inflateRawSync(bytes.subarray(end - size, end), {
+    maxOutputLength: 64 * 1024 * 1024,
+  }).toString("utf8"));
+  if (map.version !== "2" || !map.files?.length) throw new Error("Invalid AppImage block map");
+  return size;
+}
+
+export function renderUpdaterYml({ version, fileName, sha512, size, blockMapSize, releaseDate }) {
   return [
     `version: ${version}`,
     "files:",
     `  - url: ${fileName}`,
     `    sha512: ${sha512}`,
     `    size: ${size}`,
+    ...(blockMapSize ? [`    blockMapSize: ${blockMapSize}`] : []),
     `path: ${fileName}`,
     `sha512: ${sha512}`,
     `releaseDate: '${releaseDate}'`,
@@ -41,12 +56,14 @@ export function writeUpdaterYml(releaseDir, { version, now = new Date() } = {}) 
     throw new Error(`No installer in ${releaseDir} to write an updater channel file from.`);
   }
   const artifactPath = join(releaseDir, picked.fileName);
-  const sha512 = createHash("sha512").update(readFileSync(artifactPath)).digest("base64");
+  const bytes = readFileSync(artifactPath);
+  const sha512 = createHash("sha512").update(bytes).digest("base64");
   const body = renderUpdaterYml({
     version,
     fileName: picked.fileName,
     sha512,
-    size: statSync(artifactPath).size,
+    size: bytes.length,
+    blockMapSize: picked.fileName.endsWith(".AppImage") ? appImageBlockMapSize(bytes) : undefined,
     releaseDate: now.toISOString(),
   });
   const ymlPath = join(releaseDir, picked.ymlName);
