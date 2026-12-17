@@ -60,6 +60,7 @@ html, body {
 }
 
 html { color-scheme: dark; }
+html.larger-text { font-size: 125%; }
 
 body {
   position: relative;
@@ -72,7 +73,7 @@ body {
   background: var(--night);
   color: var(--paper);
   font-family: var(--sans);
-  font-size: 15.5px;
+  font-size: 1rem;
   font-optical-sizing: auto;
   letter-spacing: -0.011em;
   isolation: isolate;
@@ -187,29 +188,14 @@ body.working .workline {
   margin-bottom: 1.15rem;
 }
 
-.dock-rule {
-  margin: 0 0 0.55rem 0.5rem;
-  color: var(--fade);
-}
-
 .steps {
-  position: relative;
   display: grid;
-  gap: 0.08rem;
+  align-content: start;
+  gap: 0.3rem;
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding-right: 0.15rem;
-}
-
-.steps::before {
-  content: "";
-  position: absolute;
-  top: 1rem;
-  bottom: 1rem;
-  left: 1.12rem;
-  width: 1px;
-  background: linear-gradient(180deg, transparent, var(--line) 8%, var(--line) 92%, transparent);
 }
 
 .steps button, .empty-actions button, .bar-actions button, .sheet-actions button, #send, .choice, .suggestions button, .menu, .jump, .msg-copy {
@@ -220,8 +206,7 @@ body.working .workline {
 .steps button {
   position: relative;
   display: grid;
-  grid-template-columns: 2.15rem 1fr;
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   width: 100%;
   text-align: left;
@@ -229,11 +214,23 @@ body.working .workline {
   border-radius: var(--radius);
   background: transparent;
   color: var(--paper);
-  padding: 0.62rem 0.55rem;
+  padding: 0.65rem 0.7rem;
   transition: background 180ms var(--ease), transform 180ms var(--ease);
 }
 
 .steps button:hover { background: rgba(244, 235, 216, 0.045); }
+.steps button.primary-step {
+  background: var(--brass-soft);
+  border: 1px solid var(--brass);
+}
+.steps button.primary-step:hover { background: rgba(208, 138, 58, 0.22); }
+.secondary-steps summary, .first-run-options summary {
+  cursor: pointer;
+  color: var(--paper);
+  padding: 0.65rem 0.7rem;
+  min-height: 2.65rem;
+}
+.secondary-steps[open] summary { border-bottom: 1px solid var(--line); }
 .steps button.active {
   background: var(--brass-soft);
   box-shadow: inset 2px 0 0 var(--brass);
@@ -262,7 +259,7 @@ body.working .workline {
   margin-top: 0.12rem;
   color: var(--fade);
   font-style: normal;
-  font-size: 0.74rem;
+  font-size: 0.84rem;
 }
 
 .more-steps {
@@ -864,10 +861,25 @@ body.working .status::before {
 
 .composer-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
   align-items: baseline;
   margin-bottom: 0.5rem;
+}
+
+#search-outcome {
+  margin: 0;
+  color: var(--paper);
+}
+.search-next {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--brass);
+  background: var(--brass-soft);
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
 }
 
 .hint {
@@ -947,8 +959,13 @@ body.working .status::before {
 .sheet input:focus, .sheet textarea:focus, .sheet select:focus, .gate-card input:focus {
   border-color: rgba(208, 138, 58, 0.7);
 }
-.sheet-fields label > span { color: var(--paper); font-size: 0.9rem; }
-.sheet .field-hint { color: var(--fade); font-size: 0.78rem; line-height: 1.5; }
+.sheet-fields label > span { color: var(--paper); font-size: 1rem; }
+.sheet .field-hint { color: var(--fade); font-size: 0.9rem; line-height: 1.5; }
+#guided-search input, #guided-search select, #guided-search .sheet-actions button {
+  min-height: 2.75rem;
+}
+#guided-search [aria-invalid="true"] { border-color: var(--danger-soft); }
+#search-resume::file-selector-button { font: inherit; padding: 0.35rem 0.55rem; margin-right: 0.5rem; }
 .sheet-guide[hidden] { display: none; }
 .sheet-guide { margin: 0.9rem 0 0.2rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 .sheet-note { margin: 0 0 0.35rem; }
@@ -1003,30 +1020,20 @@ body.working .status::before {
   font-size: 1.05rem;
 }
 
-.gate-steps {
-  margin: 1.05rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fade);
-  font-size: 0.88rem;
-  counter-reset: step;
+.sign-in-help { margin-top: 1rem; }
+.sign-in-help summary { cursor: pointer; padding-block: 0.55rem; }
+.sign-in-help p { color: var(--fade); line-height: 1.5; }
+.text-size {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--well);
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
 }
-
-.gate-steps li {
-  display: grid;
-  grid-template-columns: 1.4rem 1fr;
-  gap: 0.4rem;
-  padding: 0.3rem 0;
-}
-
-.gate-steps li::before {
-  content: counter(step);
-  counter-increment: step;
-  color: var(--brass);
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  padding-top: 0.18rem;
-}
+.text-size[aria-pressed="true"] { border-color: var(--brass); }
+.gate-card > .text-size, .first-run-shell > .text-size { margin-top: 0.8rem; }
 
 .gate-log {
   max-height: 8rem;
@@ -1142,6 +1149,15 @@ body.first-run .hint {
 .choice-grid .choice.wide {
   grid-column: 1 / -1;
 }
+.choice.first-run-primary {
+  border-color: var(--brass);
+  background: var(--brass-soft);
+}
+.first-run-options {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.first-run-options .empty-actions { flex-wrap: wrap; }
 
 .found-row {
   display: grid;

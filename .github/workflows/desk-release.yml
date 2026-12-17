@@ -140,11 +140,12 @@ jobs:
             Installable Job Search Desk for Windows x64, macOS Apple Silicon, and Linux x64. No Intel Mac build.
 
             1. Run the installer. Windows adds Start Menu and Desktop shortcuts and opens the app when setup finishes.
-            2. Open an existing job-search folder, or create a new copy of the public repo (Git is optional).
-            3. The desk opens the conversation when you are already signed in. It only asks you to log in to Claude Code when `claude auth status` reports you are signed out. If Claude Code is missing, the app installs it, then uses the same claude.ai login you already use in Chrome.
-            4. macOS: if Gatekeeper blocks the unsigned build, open it from Finder with right-click → Open.
+            2. Click **Start a new job search** to create a folder in Documents, or open a job-search folder you already have.
+            3. If asked, sign in to Claude Code using the Claude account you already use. Finish that step in Claude's sign-in window, then return to Desk.
+            4. Click **Find jobs**. Add a PDF, Word (.docx), or text résumé, enter a job title or type of work, and enter a location or remote preference.
+            5. Click **Search for jobs**, then **View job results** when the search finds new matches.
 
-            The app talks to your local Claude Code subscription. It does not replace `/setup` for your profile.
+            These installers are unsigned. Windows SmartScreen and macOS Gatekeeper may show a warning.
           files: |
             artifacts/JobSearchDesk-*
             artifacts/latest*.yml

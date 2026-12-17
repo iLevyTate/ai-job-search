@@ -44,7 +44,7 @@ function jobMeta(job) {
   return bits.map(escapeHtml).join(" · ");
 }
 
-export function renderJobs(container, { jobs = [], filter = "open", query = "", status = "ready", error = "", sample = null } = {}) {
+export function renderJobs(container, { jobs = [], filter = "open", query = "", status = "ready", error = "", sample = null, scope = null } = {}) {
   const document = container.ownerDocument;
   container.replaceChildren();
   if (status === "loading") {
@@ -52,8 +52,12 @@ export function renderJobs(container, { jobs = [], filter = "open", query = "", 
     return;
   }
   if (status === "error") {
-    container.innerHTML = `<div class="empty"><p class="kicker">Jobs</p><h2>Could not load the jobs.</h2><p>${escapeHtml(error || "Try again.")}</p></div>`;
+    container.innerHTML = `<div class="empty"><h2>Could not load the jobs.</h2><p>${escapeHtml(error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-jobs>Try again</button></div></div>`;
     return;
+  }
+  if (scope) {
+    container.insertAdjacentHTML("beforeend", '<div class="list-toolbar"><strong>Matches from your latest search</strong><button type="button" class="link" data-show-all-jobs>Show all saved jobs</button></div>');
+    jobs = jobs.filter((job) => scope.has(job.key));
   }
   if (!jobs.length) {
     const practice = sample
@@ -78,7 +82,9 @@ export function renderJobs(container, { jobs = [], filter = "open", query = "", 
   const list = document.createElement("div");
   list.className = "job-list";
   if (!shown.length) {
-    list.innerHTML = `<p class="list-empty">Nothing here${query ? " for that search" : ""}.</p>`;
+    list.innerHTML = query
+      ? '<p class="list-empty">No jobs match this filter. Clear the search box to see more.</p>'
+      : '<div class="list-empty"><p>No jobs in this view.</p><button type="button" class="link" data-action="scrape">Find jobs</button></div>';
   }
   for (const job of shown) {
     const row = document.createElement("article");
@@ -90,15 +96,20 @@ export function renderJobs(container, { jobs = [], filter = "open", query = "", 
     const notes = job.strengths.length || job.gaps.length
       ? `<details class="job-notes"><summary>Why this score</summary>${job.strengths.length ? `<p><strong>For you:</strong> ${job.strengths.map(escapeHtml).join(" · ")}</p>` : ""}${job.gaps.length ? `<p><strong>Gaps:</strong> ${job.gaps.map(escapeHtml).join(" · ")}</p>` : ""}</details>`
       : "";
-    const applied = job.bucket === "applied" ? `<span class="pill pill-applied">Applied${job.applicationStatus ? ` · ${escapeHtml(job.applicationStatus)}` : ""}</span>` : "";
-    const actions = job.bucket === "applied"
+    const draft = job.applicationStatus === "drafted";
+    const applied = job.bucket === "applied"
+      ? `<span class="pill pill-applied">${escapeHtml(statusLabel(job.applicationStatus || "applied"))}</span>`
+      : draft ? '<span class="pill">Draft ready</span>' : "";
+    const closed = job.scraperStatus === "expired" || job.scraperStatus === "skipped";
+    const actions = job.bucket === "applied" || closed
       ? ""
       : `<div class="row-actions">
-          ${job.url ? `<button type="button" data-job-action="apply">Apply</button>` : `<button type="button" data-job-action="apply" title="No link was saved for this posting; Claude will ask you to paste it">Apply</button>`}
+          ${draft ? '<button type="button" data-view-applications>See applications</button>' : '<button type="button" data-job-action="apply">Draft application</button>'}
           ${job.url ? `<button type="button" class="ghost" data-job-action="autofill">Autofill</button>` : ""}
           ${job.bucket === "interested" ? `<button type="button" class="ghost" data-job-action="unmark">Not interested after all</button>` : job.bucket === "ignored" ? `<button type="button" class="ghost" data-job-action="unmark">Bring back</button>` : `<button type="button" class="ghost" data-job-action="interested">Interested</button><button type="button" class="ghost" data-job-action="ignore">Ignore</button>`}
         </div>`;
-    row.innerHTML = `<div class="job-head"><h3>${title}</h3>${rankBadge(job)}${applied}</div><p class="job-meta">${jobMeta(job)}${job.deadline ? ` · <strong>deadline ${escapeHtml(job.deadline)}</strong>` : ""}</p>${notes}${actions}`;
+    const availability = closed ? `<span class="pill">${job.scraperStatus === "expired" ? "Closed" : "Skipped"}</span>` : "";
+    row.innerHTML = `<div class="job-head"><h3>${title}</h3>${rankBadge(job)}${applied}${availability}</div><p class="job-meta">${jobMeta(job)}${job.deadline ? ` · <strong>deadline ${escapeHtml(job.deadline)}</strong>` : ""}</p>${notes}${actions}`;
     list.append(row);
   }
   container.append(list);
@@ -134,11 +145,11 @@ export function renderApplications(container, { applications = [], status = "rea
     return;
   }
   if (status === "error") {
-    container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Could not load your applications.</h2><p>${escapeHtml(error || "Try again.")}</p></div>`;
+    container.innerHTML = `<div class="empty"><h2>Could not load your applications</h2><p>${escapeHtml(error || "Try again.")}</p><div class="empty-actions"><button type="button" data-retry-applications>Try again</button></div></div>`;
     return;
   }
   if (!applications.length) {
-    container.innerHTML = `<div class="empty"><p class="kicker">Applications</p><h2>Nothing applied to yet.</h2><p>When you apply to a job, Claude records it here with its CV, cover letter, and what happened next.</p></div>`;
+    container.innerHTML = `<div class="empty"><h2>No applications yet</h2><p>Pick a job and choose Draft application. Your draft will appear here alongside any updates you record.</p><div class="empty-actions"><button type="button" data-view-jobs>Browse jobs</button></div></div>`;
     return;
   }
   const list = document.createElement("div");
@@ -156,12 +167,12 @@ export function renderApplications(container, { applications = [], status = "rea
     row.dataset.company = app.company;
     row.dataset.role = app.role;
     const files = [
-      app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.cvFile)}">CV</button>` : "",
+      app.cvFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.cvFile)}">Résumé</button>` : "",
       app.coverLetterFile ? `<button type="button" class="ghost" data-file="${escapeHtml(app.coverLetterFile)}">Cover letter</button>` : "",
       app.archive ? `<button type="button" class="ghost" data-reveal="${escapeHtml(app.archive)}">Show folder</button>` : "",
     ].filter(Boolean).join("");
     row.innerHTML = `<div class="job-head"><h3>${escapeHtml(app.company || "Unknown company")} · ${escapeHtml(app.role || "role")}</h3><span class="pill${app.open ? " pill-open" : ""}">${escapeHtml(statusLabel(app.status))}</span></div>
-      <p class="job-meta">${[app.date ? escapeHtml(`applied ${app.date}`) : "", escapeHtml(app.channel || ""), app.fit ? escapeHtml(`fit ${app.fit}`) : "", app.deadline ? `<strong>deadline ${escapeHtml(app.deadline)}</strong>` : ""].filter(Boolean).join(" · ")}</p>
+      <p class="job-meta">${[app.date ? escapeHtml(app.date) : "", escapeHtml(app.channel || ""), app.fit ? escapeHtml(`Fit ${app.fit}`) : "", app.deadline ? `<strong>Deadline ${escapeHtml(app.deadline)}</strong>` : ""].filter(Boolean).join(" · ")}</p>
       ${app.notes ? `<p class="app-notes">${escapeHtml(app.notes)}</p>` : ""}
       <div class="row-actions">${files}<button type="button" data-app-action="outcome">Record what happened</button><button type="button" class="ghost" data-app-action="interview">Prepare for interview</button><button type="button" class="ghost" data-app-action="email">Check email</button></div>`;
     list.append(row);

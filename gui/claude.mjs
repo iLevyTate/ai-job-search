@@ -141,9 +141,11 @@ export function resolveCommand(name, env = process.env) {
   try {
     const found = execFileSync(IS_WIN ? "where" : "which", [name], {
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
       env: merged,
       cwd: homedir(),
       timeout: 5000,
+      windowsHide: true,
     })
       .split(/\r?\n/)
       .map((line) => line.trim())
