@@ -803,11 +803,20 @@ function readRawBody(req, limit) {
 
 // `which` per tool costs a process each; the answer rarely changes.
 let toolsCache = null;
-function toolsStatus() {
-  if (toolsCache && Date.now() - toolsCache.at < 30000) return toolsCache.value;
-  const value = checkTools({ workspace });
-  toolsCache = { at: Date.now(), value };
-  return value;
+async function toolsStatus(refresh) {
+  if (toolsCache?.pending) return toolsCache.pending;
+  if (!refresh && toolsCache && Date.now() - toolsCache.at < 30000) return toolsCache.value;
+  const scan = { pending: checkTools({ workspace }) };
+  toolsCache = scan;
+  try {
+    const value = await scan.pending;
+    // Switching folders clears the cache, even when an old scan is still running.
+    if (toolsCache === scan) toolsCache = { at: Date.now(), value };
+    return value;
+  } catch (error) {
+    if (toolsCache === scan) toolsCache = null;
+    throw error;
+  }
 }
 
 const TEXT_PREVIEW_TYPES = { ".tex": "text/plain", ".md": "text/plain", ".txt": "text/plain", ".csv": "text/plain", ".json": "text/plain" };
@@ -866,8 +875,7 @@ async function handleDeskDataRequest(req, res, url) {
     return true;
   }
   if (req.method === "GET" && url.pathname === "/tools") {
-    if (url.searchParams.get("refresh") === "1") toolsCache = null;
-    json(res, 200, toolsStatus());
+    json(res, 200, await toolsStatus(url.searchParams.get("refresh") === "1"));
     return true;
   }
   if (req.method === "POST" && url.pathname === "/documents") {

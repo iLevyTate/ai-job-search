@@ -115,11 +115,33 @@ test("only files inside the known folders can be previewed or opened", () => {
   assert.equal(resolveWorkspaceDir(root, "../"), null);
 });
 
-test("the tools check names what is missing and how to get it", () => {
+test("a pending Python lookup leaves other tools free to start and waits before trying the fallback", async () => {
+  const root = workspace();
+  const started = [];
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const scan = checkTools({
+    workspace: root,
+    env: { HOME: root },
+    resolver(name) {
+      started.push(name);
+      return name === "python3" ? pending : name;
+    },
+  });
+  await Promise.resolve();
+  assert.ok(started.includes("bun"));
+  assert.ok(!started.includes("python"));
+  release(process.execPath);
+  const info = await scan;
+  assert.equal(info.tools.find((tool) => tool.id === "python").installed, true);
+  assert.ok(!started.includes("python"));
+});
+
+test("the tools check names what is missing and how to get it", async () => {
   const root = workspace();
   const present = new Set(["claude", "python3"]);
   const resolver = (name) => (present.has(name) ? process.execPath : name);
-  const info = checkTools({ workspace: root, resolver, env: { HOME: root } });
+  const info = await checkTools({ workspace: root, resolver, env: { HOME: root } });
   const byId = Object.fromEntries(info.tools.map((tool) => [tool.id, tool]));
   assert.equal(byId.claude.installed, true);
   assert.equal(byId.python.installed, true);

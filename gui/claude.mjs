@@ -126,7 +126,7 @@ function insideJobSearchWorkspace(candidate) {
   return false;
 }
 
-export function resolveCommand(name, env = process.env) {
+function cachedCommand(name, env) {
   if (env.CLAUDE_BIN && name === "claude") return env.CLAUDE_BIN;
 
   // `where` spawns a process on every call; cache hits that still exist on disk
@@ -136,34 +136,52 @@ export function resolveCommand(name, env = process.env) {
     if (hit && existsSync(hit)) return hit;
     commandCache.delete(name);
   }
+}
 
-  const merged = withClaudePath(env);
-  try {
-    const found = execFileSync(IS_WIN ? "where" : "which", [name], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      env: merged,
-      cwd: homedir(),
-      timeout: 5000,
-      windowsHide: true,
-    })
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .filter((line) => !insideJobSearchWorkspace(line));
-    const preferred = found.find((line) => /\.(cmd|exe|bat)$/i.test(line)) || found[0];
-    if (preferred) return remember(name, windowsRunnable(preferred), env);
-  } catch {
-    // Packaged Electron often has a PATH that never saw the Claude installer.
-  }
+function lookupOptions(env) {
+  return { encoding: "utf8", env: withClaudePath(env), cwd: homedir(), timeout: 5000, windowsHide: true };
+}
 
-  for (const dir of extraBinDirs(merged)) {
+function commandFromLookup(name, env, stdout) {
+  const found = stdout.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((line) => !insideJobSearchWorkspace(line));
+  const preferred = found.find((line) => /\.(cmd|exe|bat)$/i.test(line)) || found[0];
+  if (preferred) return remember(name, windowsRunnable(preferred), env);
+
+  // Packaged Electron often has a PATH that never saw the Claude installer.
+  for (const dir of extraBinDirs(env)) {
     for (const file of candidateNames(name)) {
       const path = join(dir, file);
       if (existsSync(path) && !insideJobSearchWorkspace(path)) return remember(name, windowsRunnable(path), env);
     }
   }
   return name;
+}
+
+export function resolveCommand(name, env = process.env) {
+  const hit = cachedCommand(name, env);
+  if (hit) return hit;
+  let stdout = "";
+  try {
+    stdout = execFileSync(IS_WIN ? "where" : "which", [name], {
+      ...lookupOptions(env), stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    // Fall back to the usual installation directories.
+  }
+  return commandFromLookup(name, env, stdout);
+}
+
+// The tools checklist loads alongside sign-in. Waiting synchronously for each
+// optional program would block Electron and the HTTP server they share.
+export async function resolveToolCommand(name, env = process.env) {
+  const hit = cachedCommand(name, env);
+  if (hit) return hit;
+  const { stdout } = await execFileAsync(IS_WIN ? "where" : "which", [name], lookupOptions(env))
+    .catch(() => ({ stdout: "" }));
+  return commandFromLookup(name, env, stdout);
 }
 
 function remember(name, resolved, env) {
