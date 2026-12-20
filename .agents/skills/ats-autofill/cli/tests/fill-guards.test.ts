@@ -4,12 +4,23 @@ import { fileURLToPath } from "url"
 
 const CLI_DIR = join(dirname(fileURLToPath(import.meta.url)), "..")
 
+function cliExitCode({ exitCode, signalCode }: Pick<Bun.SyncSubprocess, "exitCode" | "signalCode">): number {
+  if (exitCode === null) {
+    throw new Error(`ats-autofill terminated by signal ${signalCode ?? "unknown"}`)
+  }
+  return exitCode
+}
+
 function runCli(args: string[]): { code: number; stderr: string } {
   const result = Bun.spawnSync(["bun", "run", "src/cli.ts", ...args], { cwd: CLI_DIR, stdout: "pipe", stderr: "pipe" })
-  return { code: result.exitCode, stderr: result.stderr.toString() }
+  return { code: cliExitCode(result), stderr: result.stderr.toString() }
 }
 
 describe("fill guards", () => {
+  test("a terminated CLI cannot count as a guard refusal", () => {
+    expect(() => cliExitCode({ exitCode: null, signalCode: "SIGTERM" })).toThrow(/SIGTERM/)
+  })
+
   test("a headless fill is refused before anything is loaded or opened", () => {
     const { code, stderr } = runCli(["fill", "https://jobs.example/acme/1"])
     expect(code).toBe(1)

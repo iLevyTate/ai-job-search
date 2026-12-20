@@ -22,6 +22,7 @@ import {
   needsLogin,
   parseAuthStatus,
   resolveCommand,
+  resolveToolCommand,
   saveDeskSession,
   shouldAutoStartClaude,
   shouldRetryWithoutResume,
@@ -142,6 +143,21 @@ test("extraBinDirs keeps the native installer and WinGet locations", () => {
     APPDATA: "C:\\Users\\test\\AppData\\Roaming",
   });
   assert.ok(dirs.some((dir) => dir.endsWith(join("test", ".local", "bin")) || dir.includes(".local")));
+});
+
+test("the tools checklist skips executables inside a workspace, even in a fallback directory", async () => {
+  const root = mkdtempSync(join(tmpdir(), "desk-tool-"));
+  const bin = join(root, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  const name = "desk-test-tool-724d";
+  const file = join(bin, process.platform === "win32" ? name + ".cmd" : name);
+  writeFileSync(file, "", { mode: 0o755 });
+  const env = { HOME: root, PATH: bin, SystemRoot: process.env.SystemRoot };
+  assert.equal(await resolveToolCommand(name, env), file);
+  mkdirSync(join(root, "gui"));
+  writeFileSync(join(root, "gui", "server.mjs"), "");
+  writeFileSync(join(root, "AGENTS.md"), "");
+  assert.equal(await resolveToolCommand(name, env), name);
 });
 
 test("resolveCommand prefers claude.cmd over the extensionless npm shim", (t) => {

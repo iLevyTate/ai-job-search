@@ -92,9 +92,30 @@ test.describe("Job Search Desk", () => {
         await route.continue();
       });
 
-      await window.getByRole("button", { name: /Start a new job search/ }).click();
       const signIn = window.getByRole("button", { name: "Sign in to Claude Code" });
-      await expect(signIn).toBeEnabled();
+      const started = Date.now();
+      let tools = "not requested";
+      window.on("request", (req) => {
+        if (new URL(req.url()).pathname === "/tools") tools = "pending";
+      });
+      window.on("response", (res) => {
+        if (new URL(res.url()).pathname === "/tools") tools = res.status();
+      });
+      try {
+        await window.getByRole("button", { name: /Start a new job search/ }).click();
+        await expect(signIn).toBeEnabled();
+      } catch (error) {
+        // Keep the launch URL, local paths and any account data out of the CI log.
+        const state = await window.evaluate(() => ({
+          page: location.protocol === "file:" ? "setup" : "desk",
+          ready: document.readyState,
+          hasBridge: Boolean(window.deskApp),
+          gateHidden: document.querySelector("#gate")?.hidden,
+          actionDisabled: document.querySelector("#gate-action")?.disabled,
+        })).catch(() => null);
+        console.error("Desk first launch", { elapsedMs: Date.now() - started, tools, healthChecks, loginAttempts, state });
+        throw error;
+      }
       expect(loginAttempts).toBe(0);
       await signIn.click();
       await expect(window.locator("#gate")).toContainText("couldn’t open");

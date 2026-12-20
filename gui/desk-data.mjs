@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
-import { resolveCommand } from "./claude.mjs";
+import { resolveToolCommand } from "./claude.mjs";
 import { chromeExtensionInstalled } from "./claude-chrome.mjs";
 import { CHROME_EXTENSION_URL } from "./defaults.mjs";
 import { openableWithSystem } from "./artifacts.mjs";
@@ -443,19 +443,19 @@ function playwrightChromiumPresent(workspace, env = process.env) {
   });
 }
 
-export function checkTools({ workspace, env = process.env, resolver = resolveCommand } = {}) {
+export async function checkTools({ workspace, env = process.env, resolver = resolveToolCommand } = {}) {
   const platform = process.platform;
-  const results = TOOLS.map((tool) => {
+  const results = await Promise.all(TOOLS.map(async (tool) => {
     let found = "";
     for (const command of tool.commands) {
-      const path = resolver(command, env);
+      const path = await resolver(command, env);
       if (path && path !== command && existsSync(path)) {
         found = path;
         break;
       }
     }
     return { ...tool, commands: undefined, installed: Boolean(found), path: found, install: installHint(tool.id, platform) };
-  });
+  }));
   results.push({
     id: "chromium",
     name: "Browser for Autofill",
