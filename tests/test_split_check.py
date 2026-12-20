@@ -636,14 +636,16 @@ class MainInProcess(unittest.TestCase):
         def explode(repo):
             raise RuntimeError("git exploded")
 
+        # Restoring all of os.environ can drop empty Git config values on Windows.
         stderr = io.StringIO()
         with mock.patch.object(split_check, "merge_in_progress", explode), \
                 mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8")), \
                 mock.patch("sys.stderr", stderr), \
-                mock.patch.dict(os.environ, {"SPLIT_IDENTIFIERS_FILE": str(self.root / "absent.txt")}):
+                mock.patch.object(split_check, "pattern_path", return_value=self.root / "absent.txt"):
             code = split_check.main(["--claude-guard"])
         self.assertEqual(code, 2)
         self.assertIn("internal error", stderr.getvalue())
+        self.assertIn("git exploded", stderr.getvalue())
 
 
 class Setup(unittest.TestCase):
