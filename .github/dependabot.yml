@@ -12,9 +12,13 @@ updates:
       - "/.agents/skills/linkedin-search/cli"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "03:17"
     open-pull-requests-limit: 3
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "03:37"
     open-pull-requests-limit: 3
