@@ -265,7 +265,7 @@ UNKNOWN_MESSAGE = (
     "  public   = remote.origin.url is iLevyTate/ai-job-search and no 'personal' remote\n"
     "Run: python tools/split_check.py   for the full report."
 )
-NO_PATTERNS_MESSAGE = "split guard: no identifier file at {path}; skipping the personal-content scan."
+NO_PATTERNS_MESSAGE = "split guard: missing or empty identifier file at {path}. Configure private patterns before publishing."
 
 
 def _format_hits(hits, limit: int = 8) -> str:
@@ -287,8 +287,8 @@ def hook_pre_commit(repo: Path, role: str, patterns) -> Outcome:
                 "Staged under gui/:\n" + "\n".join(f"  {p}" for p in gui)
             ))
         return Outcome(0)
-    if patterns is None:
-        return Outcome(0, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
+    if not patterns:
+        return Outcome(1, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
     located = [(p, p) for p in staged_paths(repo)] + list(staged_added_lines(repo))
     hits = scan_lines(located, patterns)
     if hits:
@@ -305,8 +305,8 @@ def hook_pre_push(repo: Path, role: str, patterns, remote_name: str, ref_lines) 
         return Outcome(0)
     if remote_name == PERSONAL_REMOTE:
         return Outcome(1, "split guard: the public checkout must not push to the personal remote.")
-    if patterns is None:
-        return Outcome(0, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
+    if not patterns:
+        return Outcome(1, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
     seen = set()
     for line in ref_lines:
         parts = line.split()
@@ -346,10 +346,8 @@ def claude_guard(repo: Path, role: str, patterns, payload) -> Outcome:
                 f"Edit it in {PUBLIC_CHECKOUT_HINT} and merge origin/master here."
             ))
         return Outcome(0)
-    if patterns is None:
-        return Outcome(0, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
     if not patterns:
-        return Outcome(0)
+        return Outcome(2, NO_PATTERNS_MESSAGE.format(path=pattern_path()))
     edits = tool_input.get("edits")
     sources = [tool_input.get("content"), tool_input.get("new_string")]
     sources += [edit.get("new_string") for edit in (edits if isinstance(edits, list) else []) if isinstance(edit, dict)]
@@ -412,6 +410,8 @@ def report(repo: Path, role: str) -> Outcome:
         drift.append(f"identifier file missing at {ids} (run python tools/split_setup.py)")
     else:
         lines.append(f"identifier file: {ids} ({len(patterns)} patterns)")
+        if role == "public" and not patterns:
+            drift.append("add at least one private identifier pattern before publishing")
         if role == "public" and patterns:
             hits = tree_hits(repo, None, patterns)
             if hits:

@@ -31,6 +31,8 @@ Run once per checkout: `python tools/split_setup.py`. It disables pushing to
 one, activates the tracked hooks in `.githooks/`, and creates the identifier
 file (`split-identifiers.txt` in the Desk's shared state folder, one regular
 expression per line; never committed).
+Public commits, pushes and guarded edits require at least one active pattern.
+Add your patterns locally and rerun `python tools/split_check.py` after setup.
 
 What the guards enforce:
 - Personal: `git push` only to `personal`; `gui/` is read-only (edit the

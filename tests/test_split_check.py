@@ -352,12 +352,12 @@ class PreCommitHook(unittest.TestCase):
         self.assertEqual(result.code, 1)
         self.assertIn("README.md:2", result.message)
 
-    def test_public_passes_with_a_warning_when_no_pattern_file(self):
+    def test_public_refuses_without_patterns(self):
         repo = make_repo(self.root, "public")
         self.stage(repo, "README.md", "hello\ncontact Jane Smith\n")
         result = split_check.hook_pre_commit(repo, "public", None)
-        self.assertEqual(result.code, 0)
-        self.assertIn("no identifier file", result.message)
+        self.assertEqual(result.code, 1)
+        self.assertIn("missing or empty identifier file", result.message)
 
     def test_unknown_refuses(self):
         repo = make_repo(self.root, "unknown")
@@ -410,12 +410,12 @@ class PrePushHook(unittest.TestCase):
         self.assertEqual(split_check.hook_pre_push(repo, "public", self.patterns, "origin", [f"refs/heads/main {sha} refs/heads/main {ZEROS}"]).code, 0)
         self.assertEqual(split_check.hook_pre_push(repo, "public", self.patterns, "origin", [f"(delete) {ZEROS} refs/heads/old {sha}"]).code, 0)
 
-    def test_public_passes_with_a_warning_when_no_pattern_file(self):
+    def test_public_refuses_without_patterns(self):
         repo = make_repo(self.root, "public")
         sha = git(repo, "rev-parse", "HEAD").stdout.strip()
         result = split_check.hook_pre_push(repo, "public", None, "origin", [f"refs/heads/main {sha} refs/heads/main {ZEROS}"])
-        self.assertEqual(result.code, 0)
-        self.assertIn("no identifier file", result.message)
+        self.assertEqual(result.code, 1)
+        self.assertIn("missing or empty identifier file", result.message)
 
     def test_public_scans_each_pushed_sha_once(self):
         repo = make_repo(self.root, "public")
@@ -479,11 +479,11 @@ class ClaudeGuard(unittest.TestCase):
         self.assertEqual(result.code, 2)
         self.assertIn("README.md:1", result.message)
 
-    def test_public_warns_when_no_pattern_file(self):
+    def test_public_refuses_without_patterns(self):
         repo = make_repo(self.root, "public")
         result = split_check.claude_guard(repo, "public", None, self.payload(repo, "README.md", "Jane Smith"))
-        self.assertEqual(result.code, 0)
-        self.assertIn("no identifier file", result.message)
+        self.assertEqual(result.code, 2)
+        self.assertIn("missing or empty identifier file", result.message)
 
 
 class ReportAndCli(unittest.TestCase):
@@ -707,6 +707,15 @@ class Setup(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(self.ids.read_text(encoding="utf-8"), split_setup.TEMPLATE)
 
+    def test_public_empty_template_blocks_publication(self):
+        repo = make_repo(self.root, "public")
+        result = self.run_setup(repo)
+        self.assertEqual(result.returncode, 1)
+        patterns = split_check.load_patterns(self.ids)
+        self.assertEqual(patterns, [])
+        self.assertEqual(split_check.hook_pre_commit(repo, "public", patterns).code, 1)
+        self.assertEqual(split_check.hook_pre_push(repo, "public", patterns, "origin", []).code, 1)
+
     def test_template_is_written_when_missing(self):
         self.run_setup(make_repo(self.root, "public"))
         self.assertTrue(self.ids.read_text(encoding="utf-8").startswith("# Personal identifiers"))
@@ -730,6 +739,7 @@ class Setup(unittest.TestCase):
         self.assertIn("git checkout personal", proc.stderr)
 
     def test_public_setup_says_what_it_removes(self):
+        self.ids.write_text("synthetic-identifier\n", encoding="utf-8")
         repo = make_repo(self.root, "public")
         git(repo, "remote", "add", "personal", PERSONAL_URL)
         proc = self.run_setup(repo)
