@@ -291,8 +291,8 @@ async function typeSlow(locator, text) {
   await sleep(140);
 }
 
-async function installFilmChrome(page) {
-  await film(page, () => {
+async function installFilmChrome(page, { titleCard = true } = {}) {
+  await film(page, (showCard) => {
     const gate = document.getElementById("gate");
     if (gate) {
       gate.hidden = true;
@@ -478,7 +478,7 @@ async function installFilmChrome(page) {
     cursor.id = "tour-cursor";
     const cardEl = document.createElement("div");
     cardEl.id = "tour-card";
-    cardEl.className = "on";
+    if (showCard) cardEl.className = "on";
     cardEl.innerHTML = `
       <p id="tour-card-kicker">Job Search Desk</p>
       <h1 id="tour-card-title">Paste a job.</h1>
@@ -498,7 +498,7 @@ async function installFilmChrome(page) {
     document.addEventListener("mousemove", (event) => {
       cursor.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
     }, true);
-  });
+  }, titleCard);
 }
 
 async function settleType(page) {
@@ -516,6 +516,12 @@ async function settleType(page) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   await sleep(240);
+}
+
+async function restorePicture(page) {
+  await page.locator('.steps button[data-action="setup"]').waitFor({ state: "visible", timeout: 20000 });
+  await installFilmChrome(page, { titleCard: false });
+  await useAppCamera(page);
 }
 
 async function preparePicture(page) {
@@ -672,6 +678,18 @@ async function walkthrough(page, marks) {
   await sleep(240);
   await runSheet(page);
   await waitReply(page, "You click Submit.");
+  const review = page.locator('[data-kind="autofill"]');
+  await review.waitFor({ state: "visible", timeout: 20000 });
+  await frame(page, review, { maxScale: 1.16, hold: 1800 });
+  markShot(marks, "webpage");
+  await page.goto(`${URL}demo-apply.html`, { waitUntil: "domcontentloaded" });
+  const submit = page.locator("#demo-submit");
+  await submit.waitFor({ state: "visible", timeout: 8000 });
+  const box = await submit.boundingBox();
+  if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await sleep(3200);
+  await page.goto(URL, { waitUntil: "domcontentloaded" });
+  await restorePicture(page);
   markShot(marks, "interview");
 
   await openStep(page, "interview");
@@ -772,7 +790,8 @@ const VIEWS = [
   ["rank", "rank", "score"],
   ["score", "score", "apply"],
   ["apply", "apply", "autofill"],
-  ["autofill", "autofill", "interview"],
+  ["autofill", "autofill", "webpage"],
+  ["webpage", "webpage", "interview"],
   ["interview", "interview", "close"],
   ["close", "close", "end"],
 ];

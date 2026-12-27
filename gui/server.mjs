@@ -598,6 +598,18 @@ function replayDemoTurn(prompt) {
       send("delta", { text: chunk });
     }]);
   }
+  if (String(prompt || "").trim().toLowerCase().startsWith("/autofill")) {
+    at += 520;
+    steps.push([at, () => {
+      if (!live()) return;
+      send("autofill-review", {
+        reviewId: "demo-autofill",
+        entityId: "demo-autofill",
+        token: "demo",
+        url: `http://127.0.0.1:${boundPort}/demo-apply.html`,
+      });
+    }]);
+  }
   at += 240;
   steps.push([at, () => finishDemoTurn(gen)]);
   for (const [wait, fn] of steps) later(wait, fn);
@@ -1484,6 +1496,11 @@ async function handleRequest(req, res) {
       // idle here would re-enable Send while the old child still holds busy.
       if (!busy) send("idle", snapshot());
       json(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/demo-apply.html" && !demoMode) {
+      res.writeHead(404).end("not found");
       return;
     }
 
